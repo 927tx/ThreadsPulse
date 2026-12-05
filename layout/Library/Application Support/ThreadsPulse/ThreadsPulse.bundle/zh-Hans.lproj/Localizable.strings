@@ -45,6 +45,7 @@
 /* - 操作提示 */
 "Blocked an ad request" = "拦截广告请求";
 "Dropped sponsored items" = "丢弃广告项目";
+"Hid a sponsored post" = "已隐藏一则赞助帖子";
 "Blocked ad insertion" = "拦截广告插入";
 "Cleaned tracking from copied link" = "已清除复制链接的跟踪参数";
 "Screenshot detection blocked" = "已拦截截屏检测";
@@ -57,6 +58,8 @@
 "Video Downloads" = "视频";
 "Photo Downloads" = "图片";
 "Download Button" = "下载按钮";
+"Only on Post Pages" = "仅在帖子页面显示";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "首页和个人资料不显示下载按钮，点进帖子后才会出现";
 "Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "点击下载全部图片与视频，长按可选择仅下载图片或视频";
 "Save to \"Threads\" Album" = "保存至“Threads”相册";
 "Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "下载项目将同步加入“Threads”相册，首次使用需授予照片“完全访问权限”";
@@ -296,6 +299,8 @@
 "Post Time Format" = "帖子时间格式";
 "Keep Tab Bar Visible" = "固定底部标签栏";
 "Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "滑动时底部标签栏不会自动隐藏";
+"Skip Launch Animation" = "跳过启动动画";
+"Hide the Threads logo animation when the app opens" = "打开 App 时不显示 Threads 标志动画";
 "Copy Profile Info" = "复制个人主页信息";
 "On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "在个人主页长按姓名、用户名、个人简介或头像，即可复制相关信息";
 "Long-Press Home Tab for Settings" = "长按首页标签打开设置";
@@ -392,11 +397,8 @@
 "What's New" = "新功能介绍";
 "See what's new in this version" = "查看此版本的新功能";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ 新功能";
-"Build your own post time from relative time, weekday, date and time, in any order" = "用相对时间、星期、日期与时间自由组合帖子时间，顺序也能调整";
-"See each kind of cache with its size and choose what to clear" = "按类型显示缓存大小，自行选择要清除哪些";
-"Today's Numbers" = "今日统计";
-"The card at the top of the settings shows today's blocked ads and hidden posts" = "设置顶部的信息卡会显示今天拦截的广告与隐藏的帖子";
-"Ads between the replies of a thread are blocked too" = "帖子回复之间的广告也会拦截";
+"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "“复制链接”生成的 threads.com/share/ 短链接会换成普通帖子链接，不再带有分享者信息";
+"Sponsored posts mixed into the feed itself are hidden too" = "混在动态中的赞助帖子也会被隐藏";
 "Updated to the latest version" = "已更新到最新版本";
 "Get Started" = "开始使用";
 
@@ -573,6 +575,14 @@
 "Tap: playing music" = "点击：播放音乐";
 "Disable Music Autoplay" = "停用音乐自动播放";
 "Music added to posts won't play by itself; tap the music to play it" = "帖子附加的音乐不会自动播放，点按音乐才会播放";
+"Show Video Time" = "显示视频时间";
+"Shows the current time and length above the progress bar of a video" = "在视频进度条上方显示当前时间与总时长";
+"Time Style" = "时间样式";
+"Left" = "左";
+"Right" = "右";
+"Remaining" = "剩余";
+"Split" = "两侧";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "左、右：在该侧显示 0:12 / 1:30\n剩余：在右侧显示 -1:18\n两侧：左边 0:12、右边 1:30";
 "Music autoplay blocked" = "已阻止音乐自动播放";
 "Save Cover Photo" = "保存背景图";
 "Cover Photo" = "背景图";

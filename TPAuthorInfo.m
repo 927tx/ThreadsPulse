@@ -14,6 +14,7 @@ NSString *const TPAuthorInfoDidUpdateNotification = @"TPAuthorInfoDidUpdateNotif
 void (^TPAuthorOpenProfile)(NSString *username);
 
 static NSString *TPFlagForCountry(NSString *name);
+static NSString *TPCountryCode(NSString *name);
 static NSString *const kAppID        = @"com.bloks.www.text_post_app.about_this_profile_async_action";
 static NSString *const kCacheKey     = @"tp_author_cache";
 static NSString *const kPausedKey    = @"tp_author_paused_until";
@@ -57,6 +58,17 @@ static NSUInteger gSuccessCount;
 static BOOL gParserGaveUp;
 static BOOL gSaveScheduled;
 static BOOL gPumpScheduled;
+static NSUInteger gBadgeGen;   // bumped when a setting that changes how badges look changes
+
+// The answer to a read is a large object tree; walking it for its text is the heavy part, so it's
+// done on this queue, off the main thread, and only the short list of texts comes back to it.
+// The feed keeps scrolling smoothly while authors are read.
+static dispatch_queue_t TPParseQueue(void) {
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ q = dispatch_queue_create("ThreadsPulse.authorinfo.parse", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0)); });
+    return q;
+}
 static NSMutableString *gDiag;
 
 @interface TPAuthorBadgeLabel : UILabel
@@ -80,9 +92,14 @@ static NSMutableString *gDiag;
     NSString *pk = n.userInfo[@"pk"];
     if (!pk || [pk isEqualToString:self.pk]) [self.host setNeedsLayout];
 }
+// Light / dark switched while shown: the badge's drawn colors follow at the next layout.
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous]) [self.host setNeedsLayout];
+}
 - (void)prefsChanged:(NSNotification *)n {
     NSString *k = n.userInfo[@"key"];
-    if ([k hasPrefix:@"tp_author"] || [k isEqualToString:TPKeyTheme]) [self.host setNeedsLayout];
+    if ([k hasPrefix:@"tp_author"] || [k isEqualToString:TPKeyTheme]) { gBadgeGen++; [self.host setNeedsLayout]; }
 }
 @end
 
@@ -151,6 +168,8 @@ static void TPLoadCache(void) {
         if ([e[@"joined"] hasPrefix:@"#"]) return;   // bad parse from an earlier build
         if ([e[@"v"] integerValue] < 2 && e[@"joined"]) return;   // saved before the join number was kept
         if ([e[@"v"] integerValue] < 3 && e[@"joined"] && !e[@"location"]) return;   // may be a hidden location
+        // Join date and handle were missed in some languages (Vietnamese): read those authors again.
+        if ([e[@"v"] integerValue] < 5 && e[@"location"] && (!e[@"joined"] || ![e[@"u"] length])) return;
         if ([e[@"x"] doubleValue] > now) gCache[pk] = e;
     }];
 }
@@ -187,7 +206,7 @@ static void TPStore(NSString *pk, NSString *location, NSString *joined, NSString
     if (hidden && !location.length) e[@"hidden"] = @YES;
     if ([extra[@"u"] length]) e[@"u"] = extra[@"u"];
     if ([extra[@"n"] length]) e[@"n"] = extra[@"n"];
-    e[@"v"] = @3;
+    e[@"v"] = @5;
     NSTimeInterval ttl = failed ? kTTLFailure : (location.length ? kTTLLocation : kTTLNoLocation);
     e[@"x"] = @(now + ttl);
     gCache[pk] = e;
@@ -281,6 +300,7 @@ static void TPStore(NSString *pk, NSString *location, NSString *joined, NSString
 }
 
 + (NSString *)flagForCountry:(NSString *)name { return TPFlagForCountry(name); }
++ (NSString *)countryCodeForName:(NSString *)name { return name.length ? TPCountryCode(name) : nil; }
 + (NSUInteger)sessionRequestCount { return gSessionCount; }
 
 + (void)noteUserSession:(id)session {
@@ -369,6 +389,12 @@ static id TPBuildObjectSet(NSInteger subtype) {
     NSRegularExpression *cjk = [NSRegularExpression regularExpressionWithPattern:@"(\\d{1,2})\\s*[月월]" options:0 error:nil];
     NSTextCheckingResult *cm = [cjk firstMatchInString:joined options:0 range:NSMakeRange(0, joined.length)];
     if (cm) month = [[joined substringWithRange:[cm rangeAtIndex:1]] integerValue];
+    if (month < 1) {
+        // Vietnamese: "tháng 4 năm 2024".
+        NSRegularExpression *vi = [NSRegularExpression regularExpressionWithPattern:@"th[aá]ng\\s*(\\d{1,2})" options:NSRegularExpressionCaseInsensitive error:nil];
+        NSTextCheckingResult *vm = [vi firstMatchInString:joined options:0 range:NSMakeRange(0, joined.length)];
+        if (vm) month = [[joined substringWithRange:[vm rangeAtIndex:1]] integerValue];
+    }
     if (month < 1) {
         NSArray *names = @[@"jan", @"feb", @"mar", @"apr", @"may", @"jun", @"jul", @"aug", @"sep", @"oct", @"nov", @"dec"];
         NSString *low = joined.lowercaseString;
@@ -498,19 +524,21 @@ static NSString *TPValueFromBinding(NSString *s) {
     return a.length ? a : b;
 }
 
-static NSArray<NSString *> *kJoinedLabels, *kLocationLabels, *kSkipLabels;
+static NSArray<NSString *> *kJoinedLabels, *kLocationLabels, *kNameLabels, *kSkipLabels;
 
 static void TPInitLabels(void) {
     if (kJoinedLabels) return;
-    kJoinedLabels   = @[@"Joined", @"已加入", @"加入日期", @"加入時間", @"参加日", @"가입일", @"가입 날짜", @"Se unió", @"Inscrit(e)"];
+    kJoinedLabels   = @[@"Joined", @"已加入", @"加入日期", @"加入時間", @"加入时间", @"参加日", @"가입일", @"가입 날짜", @"Se unió", @"Inscrit(e)",
+                        @"Đã tham gia", @"Ngày tham gia", @"Tham gia"];
     kLocationLabels = @[@"Based in", @"所在地點", @"所在地", @"所在地区", @"위치", @"거주지", @"Ubicación"];
-    kSkipLabels     = @[@"Name", @"名稱", @"名称", @"名前", @"이름",
+    kNameLabels     = @[@"Name", @"名稱", @"名称", @"名前", @"이름", @"Tên", @"Họ tên", @"Nombre", @"Nom"];
+    kSkipLabels     = @[
                         @"Former usernames", @"Previous usernames", @"先前的用戶名稱", @"先前的使用者名稱", @"先前的用户名称", @"以前のユーザーネーム", @"이전 사용자 이름",
                         @"Verified by Meta", @"Meta 驗證", @"Meta 验证", @"Metaにより認証", @"Metaにより認証済み", @"Meta認証", @"Meta 인증", @"Meta 인증 완료"];
 }
 
 static BOOL TPIsLabel(NSString *s) {
-    return [kJoinedLabels containsObject:s] || [kLocationLabels containsObject:s] || [kSkipLabels containsObject:s];
+    return [kJoinedLabels containsObject:s] || [kLocationLabels containsObject:s] || [kNameLabels containsObject:s] || [kSkipLabels containsObject:s];
 }
 
 static NSString *TPCleanValue(NSString *raw) {
@@ -595,7 +623,7 @@ static NSDictionary *TPParseStrings(NSArray<NSString *> *strings) {
     // "Name" row: "Display Name（@handle" (the closing bracket is a separate span) or just "handle".
     for (NSUInteger i = 0; i < strings.count && !username; i++) {
         NSString *s = [strings[i] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if (![@[@"Name", @"名稱", @"名称", @"名前", @"이름"] containsObject:s]) continue;
+        if (![kNameLabels containsObject:s]) continue;
         for (NSUInteger j = i + 1; j < strings.count && j <= i + 12; j++) {
             NSString *v = [strings[j] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             NSRange at = [v rangeOfString:@"@"];
@@ -638,6 +666,38 @@ static NSDictionary *TPParseStrings(NSArray<NSString *> *strings) {
                     number = [[v substringFromIndex:dot.location + 1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
             } else if (isLocation && !location) {
                 location = v;
+            }
+            break;
+        }
+    }
+    // A language whose "Joined" label isn't listed: the join row is still the one value that holds
+    // a month and the join number, separated by a dot ("tháng 4 năm 2024 · 100M+").
+    if (!joined) {
+        for (NSString *raw in strings) {
+            NSString *v = TPCleanValue(raw);
+            if (!v || !TPLooksLikeMonth(v)) continue;
+            NSRange dot = [v rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"·•"]];
+            if (dot.location == NSNotFound) continue;
+            NSString *tail = [[v substringFromIndex:dot.location + 1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+            if (![tail rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].length) continue;
+            joined = [[v substringToIndex:dot.location] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+            number = tail;
+            break;
+        }
+    }
+    // A language whose "Name" label isn't listed: the Name row is still the one value written as
+    // "Display Name (@handle" or "@handle".
+    if (!username) {
+        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"^(?:(.*?)\\s*[（(]\\s*)?@([A-Za-z0-9._]{2,30})\\s*[）)]?$" options:0 error:nil];
+        for (NSString *raw in strings) {
+            NSString *v = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if (v.length > 100 || ![v containsString:@"@"]) continue;
+            NSTextCheckingResult *m = [re firstMatchInString:v options:0 range:NSMakeRange(0, v.length)];
+            if (!m) continue;
+            username = [v substringWithRange:[m rangeAtIndex:2]];
+            if ([m rangeAtIndex:1].location != NSNotFound) {
+                NSString *n = [[v substringWithRange:[m rangeAtIndex:1]] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+                if (n.length) fullName = n;
             }
             break;
         }
@@ -770,8 +830,8 @@ static NSArray *TPCollectArgs(void *a, void *b, void *c, NSString **shapeOut) {
     return objs;
 }
 
-static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BOOL success, NSArray *objs, NSString *shape) {
-    if (token != gToken || !gInFlight) return;
+// Runs on TPParseQueue().
+static NSArray<NSString *> *TPHarvestAll(NSArray *objs) {
     NSMutableArray<NSString *> *strings = [NSMutableArray array];
     NSMutableSet *visited = [NSMutableSet set];
     int budget = 6000;
@@ -783,6 +843,11 @@ static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BO
             if (d.length) [strings addObject:d];
         }
     }
+    return strings;
+}
+
+static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BOOL success, NSArray<NSString *> *strings, NSString *shape) {
+    if (token != gToken || !gInFlight) return;
     [TPAuthorInfo log:[NSString stringWithFormat:@"%@ pk=%@ v%ld args(%@) strings=%lu", success ? @"OK" : @"ERR", pk, (long)variant, shape, (unsigned long)strings.count]];
 
     if (TPLooksRateLimited(strings, success)) {
@@ -936,17 +1001,19 @@ static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BO
     void (^ok)(void *, void *, void *) = ^(void *a, void *b, void *c) {
         NSString *shape = nil;
         NSArray *objs = TPCollectArgs(a, b, c, &shape);
-        dispatch_async(dispatch_get_main_queue(), ^{ TPHandleResult(token, pk, variant, YES, objs, shape); });
+        NSArray *strings = TPHarvestAll(objs);
+        dispatch_async(dispatch_get_main_queue(), ^{ TPHandleResult(token, pk, variant, YES, strings, shape); });
     };
     void (^fail)(void *, void *, void *) = ^(void *a, void *b, void *c) {
         NSString *shape = nil;
         NSArray *objs = TPCollectArgs(a, b, c, &shape);
-        dispatch_async(dispatch_get_main_queue(), ^{ TPHandleResult(token, pk, variant, NO, objs, shape); });
+        NSArray *strings = TPHarvestAll(objs);
+        dispatch_async(dispatch_get_main_queue(), ^{ TPHandleResult(token, pk, variant, NO, strings, shape); });
     };
 
     @try {
         gSelfCall = YES;
-        ((void (*)(id, SEL, id, id, id, id, id, id, id))objc_msgSend)(F, sel, os, kAppID, params, nil, ok, fail, dispatch_get_main_queue());
+        ((void (*)(id, SEL, id, id, id, id, id, id, id))objc_msgSend)(F, sel, os, kAppID, params, nil, ok, fail, TPParseQueue());
         gSelfCall = NO;
     } @catch (NSException *e) {
         gSelfCall = NO;
@@ -1044,6 +1111,8 @@ static NSString *TPTitleText(UIView *v, int depth) {
 
 static void TPNoteHeaderName(NSString *pk, UIView *title) {
     if (!pk.length) return;
+    // A handle doesn't change: read it once, unless a cached entry still needs it.
+    if (gHeaderNames[pk] && (!gCache[pk] || [gCache[pk][@"u"] length])) return;
     NSString *t = [TPTitleText(title, 0) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     // The title can carry a verified mark or other trailing text; keep the leading handle.
     NSRange r = [t ?: @"" rangeOfString:@"^[A-Za-z0-9._]{1,30}" options:NSRegularExpressionSearch];
@@ -1095,8 +1164,8 @@ static void TPRequeueVisible(void) {
 
 // "台灣" / "Australia" / "澳大利亞" -> 🇹🇼 / 🇦🇺. Names come from Threads in the app's language, so
 // they are matched against several locales' country names plus a few known spellings.
-static NSString *TPFlagForCountry(NSString *name) {
-    static NSDictionary<NSString *, NSString *> *map;
+static NSString *TPCountryCode(NSString *name) {
+    static NSDictionary<NSString *, NSString *> *map, *folded;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSMutableDictionary *m = [NSMutableDictionary dictionary];
@@ -1114,6 +1183,8 @@ static NSString *TPFlagForCountry(NSString *name) {
                 if (n.length && !m[n]) m[n] = cc;
             }
         }
+        // iOS names a few regions its own way ("China mainland" / 中国大陆 for CN), while Threads uses
+        // the plain name, so the plain names are added here.
         NSDictionary *extra = @{ @"澳大利亞": @"AU", @"澳大利亚": @"AU", @"台灣": @"TW", @"臺灣": @"TW", @"台湾": @"TW",
                                  @"南韓": @"KR", @"韓國": @"KR", @"北韓": @"KP", @"中國": @"CN", @"中國大陸": @"CN",
                                  @"香港": @"HK", @"澳門": @"MO", @"紐西蘭": @"NZ", @"新西蘭": @"NZ", @"英國": @"GB",
@@ -1123,7 +1194,10 @@ static NSString *TPFlagForCountry(NSString *name) {
                                  @"捷克共和國": @"CZ", @"捷克共和国": @"CZ", @"Czech Republic": @"CZ", @"Czechia": @"CZ",
                                  @"チェコ共和国": @"CZ", @"체코 공화국": @"CZ", @"Cộng hòa Séc": @"CZ", @"Séc": @"CZ",
                                  @"Úc": @"AU", @"Trung Quốc": @"CN", @"Trung Quốc Đại Lục": @"CN", @"Đài Loan": @"TW",
-                                 @"Türkiye": @"TR", @"Turkey": @"TR", @"Vietnam": @"VN", @"Viet Nam": @"VN", @"Việt Nam": @"VN" };
+                                 @"中国": @"CN", @"China": @"CN", @"중국": @"CN", @"Chine": @"CN",
+                                 @"Türkiye": @"TR", @"Turkey": @"TR", @"Vietnam": @"VN", @"Viet Nam": @"VN", @"Việt Nam": @"VN",
+                                 // Vietnamese writes Switzerland with either ending, and the tone mark on either vowel.
+                                 @"Thụy Sĩ": @"CH", @"Thụy Sỹ": @"CH", @"Thuỵ Sĩ": @"CH", @"Thuỵ Sỹ": @"CH" };
         [m addEntriesFromDictionary:extra];
         // Spellings Threads uses that iOS's own country names don't cover (ISO-style English names,
         // Japanese and Korean official forms and so on), cross-checked with lee-su-threads' list.
@@ -1277,14 +1351,23 @@ static NSString *TPFlagForCountry(NSString *name) {
                                  @"남아프리카 공화국": @"ZA"
  };
         [m addEntriesFromDictionary:alt];
-        // Keys are matched without regard to case.
+        // Keys are matched without regard to case, in composed Unicode form (Threads may send
+        // accented letters as a base letter plus a combining mark).
         NSMutableDictionary *lower = [NSMutableDictionary dictionaryWithCapacity:m.count];
-        [m enumerateKeysAndObjectsUsingBlock:^(NSString *k, NSString *v, BOOL *stop) { if (!lower[k.lowercaseString]) lower[k.lowercaseString] = v; }];
-        m = lower;
-        map = m;
+        NSMutableDictionary *plain = [NSMutableDictionary dictionaryWithCapacity:m.count];
+        [m enumerateKeysAndObjectsUsingBlock:^(NSString *k, NSString *v, BOOL *stop) {
+            NSString *n = k.precomposedStringWithCanonicalMapping.lowercaseString;
+            if (!lower[n]) lower[n] = v;
+            NSString *f = [n stringByFoldingWithOptions:NSDiacriticInsensitiveSearch locale:nil];
+            if (!plain[f]) plain[f] = v;
+        }];
+        map = lower;
+        folded = plain;
     });
-    NSString *key = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+    NSString *key = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].precomposedStringWithCanonicalMapping.lowercaseString;
     NSString *cc = map[key];
+    // Last resort: the same letters without accents ("Thụy Sĩ" written with other marks).
+    if (!cc) cc = folded[[key stringByFoldingWithOptions:NSDiacriticInsensitiveSearch locale:nil]];
     if (!cc) {
         for (NSString *suffix in @[@"特別行政區", @"特别行政区", @"sar china", @"s.a.r."]) {
             NSRange r = [key rangeOfString:suffix];
@@ -1297,6 +1380,11 @@ static NSString *TPFlagForCountry(NSString *name) {
         NSString *base = paren.location != NSNotFound ? [key substringToIndex:paren.location] : key;
         cc = map[base];
     }
+    return cc.length == 2 ? cc.uppercaseString : nil;
+}
+
+static NSString *TPFlagForCountry(NSString *name) {
+    NSString *cc = TPCountryCode(name);
     if (cc.length != 2) return nil;
     NSMutableString *flag = [NSMutableString string];
     for (NSUInteger i = 0; i < 2; i++) {
@@ -1309,9 +1397,38 @@ static NSString *TPFlagForCountry(NSString *name) {
     return flag;
 }
 
+// Images drawn for the badge, kept: every new header in the feed would otherwise draw them again.
+// The appearance the header being laid out is shown in (Threads' own light / dark setting can differ
+// from the system's). Badge colors are resolved and images drawn in it. Main thread only.
+static UITraitCollection *gBadgeTraits;
+static UITraitCollection *TPBadgeTraits(void) { return gBadgeTraits ?: UIScreen.mainScreen.traitCollection; }
+
+static NSCache *TPBadgeImageCache(void) {
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 64; });
+    return cache;
+}
+static UIImage *TPCachedImage(NSString *key, CGSize size, void (^draw)(void)) {
+    UIImage *img = [TPBadgeImageCache() objectForKey:key];
+    if (img) return img;
+    img = [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+        // Drawn in the same appearance the key was made from.
+        if (draw) [TPBadgeTraits() performAsCurrentTraitCollection:draw];
+    }];
+    [TPBadgeImageCache() setObject:img forKey:key];
+    return img;
+}
+static NSString *TPColorKey(UIColor *c) {
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    [[c resolvedColorWithTraitCollection:TPBadgeTraits()] getRed:&r green:&g blue:&b alpha:&a];
+    return [NSString stringWithFormat:@"%.3f,%.3f,%.3f,%.3f", r, g, b, a];
+}
+
 static NSAttributedString *TPSpacer(CGFloat w) {
     NSTextAttachment *a = [NSTextAttachment new];
-    a.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(MAX(w, 1), 1)] imageWithActions:^(UIGraphicsImageRendererContext *c) {}];
+    // One clear pixel, stretched to the width by the attachment's bounds.
+    a.image = TPCachedImage(@"spacer", CGSizeMake(1, 1), nil);
     a.bounds = CGRectMake(0, 0, w, 1);
     return [NSAttributedString attributedStringWithAttachment:a];
 }
@@ -1334,12 +1451,13 @@ static NSAttributedString *TPBadgeText(NSDictionary *info, UIFont *font, UIColor
         UIFont *bold = [UIFont systemFontOfSize:font.pointSize - 1 weight:UIFontWeightBold];
         CGSize ts = [label sizeWithAttributes:@{ NSFontAttributeName: bold }];
         CGSize ps = CGSizeMake(ceil(ts.width) + 10, ceil(font.lineHeight) + 2);
-        UIImage *img = [[[UIGraphicsImageRenderer alloc] initWithSize:ps] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        NSString *key = [NSString stringWithFormat:@"pill|%@|%@|%@|%@", label, TPColorKey(fill), TPColorKey(ink), NSStringFromCGSize(ps)];
+        UIImage *img = TPCachedImage(key, ps, ^{
             [fill setFill];
             [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, ps.width, ps.height) cornerRadius:ps.height / 2] fill];
             [label drawAtPoint:CGPointMake((ps.width - ts.width) / 2, (ps.height - ts.height) / 2)
                 withAttributes:@{ NSFontAttributeName: bold, NSForegroundColorAttributeName: ink }];
-        }];
+        });
         NSTextAttachment *a = [NSTextAttachment new];
         a.image = img;
         a.bounds = CGRectMake(0, (font.capHeight - ps.height) / 2, ps.width, ps.height);
@@ -1349,7 +1467,7 @@ static NSAttributedString *TPBadgeText(NSDictionary *info, UIFont *font, UIColor
     if (showNew && [TPAuthorInfo isNewAccount:joined]) pill(TPL(@"NEW"), [TPUI accent], UIColor.whiteColor);
     if ([TPPrefs boolForKey:TPKeyAuthorDefaultName] && [TPAuthorInfo isDefaultUsername:info[@"u"]]) {
         // Rendered into an image, so resolve the dynamic colours for the current appearance now.
-        UITraitCollection *tc = UIScreen.mainScreen.traitCollection;
+        UITraitCollection *tc = TPBadgeTraits();
         pill(TPL(@"Default Name"), [UIColor.tertiarySystemFillColor resolvedColorWithTraitCollection:tc],
              [UIColor.secondaryLabelColor resolvedColorWithTraitCollection:tc]);
     }
@@ -1391,10 +1509,12 @@ static NSAttributedString *TPBadgeText(NSDictionary *info, UIFont *font, UIColor
         pw = ceil([s boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, 40) options:0 context:nil].size.width);
         if (!prefix.length) pw = 0;
         [s appendAttributedString:TPSpacer(7)];
-        UIImage *line = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, ceil(font.capHeight) + 2)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
-            [[color colorWithAlphaComponent:0.45] setFill];
-            UIRectFill(CGRectMake(0, 0, 1, ceil(font.capHeight) + 2));
-        }];
+        CGFloat lh = ceil(font.capHeight) + 2;
+        UIColor *lineColor = [color colorWithAlphaComponent:0.45];
+        UIImage *line = TPCachedImage([NSString stringWithFormat:@"line|%@|%.1f", TPColorKey(lineColor), lh], CGSizeMake(1, lh), ^{
+            [lineColor setFill];
+            UIRectFill(CGRectMake(0, 0, 1, lh));
+        });
         for (NSUInteger i = 0; i < items.count; i++) {
             if (i) {
                 [s appendAttributedString:TPSpacer(6)];
@@ -1544,14 +1664,57 @@ static void TPNotePostAuthorFromHeader(UIView *contentView) {
     return joined.length ? [self isNewAccount:joined] : NO;
 }
 
+static const void *kComposerKey = &kComposerKey;
+// Whether a header sits in a composer's list. Decided once per collection view, once its view
+// controllers are known.
+static BOOL TPHeaderInComposer(UIView *v) {
+    UIView *cv = v;
+    while (cv && ![cv isKindOfClass:[UICollectionView class]]) cv = cv.superview;
+    if (!cv) return NO;
+    NSNumber *known = objc_getAssociatedObject(cv, kComposerKey);
+    if (known) return known.boolValue;
+    BOOL composer = NO, found = NO;
+    for (UIResponder *r = cv.nextResponder; r; r = r.nextResponder) {
+        if (![r isKindOfClass:[UIViewController class]]) continue;
+        found = YES;
+        if ([NSStringFromClass(r.class) containsString:@"Composer"]) { composer = YES; break; }
+    }
+    if (found) objc_setAssociatedObject(cv, kComposerKey, @(composer), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return composer;
+}
+
+static const void *kExtraLineKey = &kExtraLineKey;
++ (void)setHeader:(UIView *)contentView hasExtraLine:(BOOL)extra {
+    if (contentView) objc_setAssociatedObject(contentView, kExtraLineKey, @(extra), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
++ (BOOL)isOwnPk:(NSString *)pk {
+    id session = gUserSession;
+    if (!pk.length || ![session respondsToSelector:@selector(pk)]) return NO;
+    id own = [session performSelector:@selector(pk)];
+    return [own isKindOfClass:[NSString class]] && [own isEqualToString:pk];
+}
+
+static const void *kLayoutSigKey = &kLayoutSigKey;
+static const void *kNotedModelKey = &kNotedModelKey;
+
 + (void)layoutBadgeInHeader:(UIView *)contentView {
-    TPNotePostAuthorFromHeader(contentView);
+    // The post's author is noted once per post shown in this header, not on every layout.
+    id vm = TPIvarObject(contentView, "viewModel");
+    // Compare by address only: the old view model may already be gone, so never read it back as an object.
+    NSNumber *vmAddr = @((uintptr_t)(__bridge void *)vm);
+    if (![objc_getAssociatedObject(contentView, kNotedModelKey) isEqual:vmAddr]) {
+        objc_setAssociatedObject(contentView, kNotedModelKey, vmAddr, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        TPNotePostAuthorFromHeader(contentView);
+    }
     TPAuthorBadgeLabel *badge = objc_getAssociatedObject(contentView, kBadgeKey);
     if (![self enabled]) { badge.hidden = YES; return; }
 
     NSString *pk = TPHeaderPk(contentView);
     UIView *title = TPIvarObject(contentView, "titleLabel");
     if (!pk || ![title isKindOfClass:[UIView class]] || title.superview == nil) { badge.hidden = YES; return; }
+    // Your own name in the composer (the post you're writing) shows no author info.
+    BOOL inComposer = TPHeaderInComposer(contentView);
+    if (inComposer && [self isOwnPk:pk]) { badge.hidden = YES; return; }
 
     if (!badge) {
         badge = [[TPAuthorBadgeLabel alloc] initWithFrame:CGRectZero];
@@ -1570,6 +1733,18 @@ static void TPNotePostAuthorFromHeader(UIView *contentView) {
         if (contentView.window) [self requestPk:pk];
         return;
     }
+    // Laid out already for the same author, info, size and settings: nothing to redo. Headers lay
+    // themselves out again and again while the feed scrolls.
+    CGRect tf0 = title.frame;
+    NSString *sig = [NSString stringWithFormat:@"%@|%p|%@|%@|%lu|%d|%d|%ld", pk, info, NSStringFromCGRect(tf0),
+                     NSStringFromCGSize(title.superview.bounds.size), (unsigned long)gBadgeGen,
+                     [objc_getAssociatedObject(contentView, kExtraLineKey) boolValue], inComposer,
+                     (long)contentView.traitCollection.userInterfaceStyle];
+    // A badge hidden since (another author without info yet, reused cell) must be laid out again.
+    if (badge.superview && !badge.hidden && [objc_getAssociatedObject(contentView, kLayoutSigKey) isEqualToString:sig]) return;
+    objc_setAssociatedObject(contentView, kLayoutSigKey, sig, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    gBadgeTraits = contentView.traitCollection;
+
     UIFont *font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
     __block CGFloat prefixW = -1;
     NSAttributedString *text = TPBadgeText(info, font, UIColor.secondaryLabelColor, 0, &prefixW);
@@ -1611,7 +1786,10 @@ static void TPNotePostAuthorFromHeader(UIView *contentView) {
     };
 
     CGRect frame;
+    // In the composer (new post, reply, quote) only other people's posts get the extra line; a header
+    // whose row didn't get it shows the badge next to the name instead, so nothing overlaps.
     CGFloat extra = [TPAuthorInfo extraHeaderHeight];
+    if (inComposer && ![objc_getAssociatedObject(contentView, kExtraLineKey) boolValue]) extra = 0;
     if (extra > 0) {
         // Own line under the name (and the wrapped timestamp, if any).
         CGFloat y = CGRectGetMaxY(tf) + 4;

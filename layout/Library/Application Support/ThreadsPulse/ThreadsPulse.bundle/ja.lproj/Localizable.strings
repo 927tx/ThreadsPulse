@@ -45,6 +45,7 @@
 /* - 操作時の表示 */
 "Blocked an ad request" = "広告リクエストをブロックしました";
 "Dropped sponsored items" = "広告項目を除外しました";
+"Hid a sponsored post" = "スポンサー投稿を非表示にしました";
 "Blocked ad insertion" = "広告の挿入をブロックしました";
 "Cleaned tracking from copied link" = "コピーしたリンクのトラッキングを削除しました";
 "Screenshot detection blocked" = "スクリーンショット検知をブロックしました";
@@ -57,6 +58,8 @@
 "Video Downloads" = "動画";
 "Photo Downloads" = "画像";
 "Download Button" = "ダウンロードボタン";
+"Only on Post Pages" = "投稿ページのみ表示";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "フィードやプロフィールではダウンロードボタンを表示せず、投稿を開いたときだけ表示します";
 "Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "タップで画像と動画をすべて、長押しで画像のみ・動画のみを選んでダウンロードします";
 "Save to \"Threads\" Album" = "「Threads」アルバムに保存";
 "Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "ダウンロードした項目を「Threads」アルバムにも追加します。初回は写真への「フルアクセス」が必要です";
@@ -296,6 +299,8 @@
 "Post Time Format" = "投稿時刻の形式";
 "Keep Tab Bar Visible" = "タブバーを常に表示";
 "Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "スクロールしても下部のタブバーが隠れません";
+"Skip Launch Animation" = "起動アニメーションをスキップ";
+"Hide the Threads logo animation when the app opens" = "アプリを開いたときの Threads ロゴのアニメーションを表示しません";
 "Copy Profile Info" = "プロフィール情報をコピー";
 "On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "プロフィールで名前・ユーザーネーム・自己紹介・プロフィール写真を長押しすると、その情報をコピーできます";
 "Long-Press Home Tab for Settings" = "ホームタブの長押しで設定を開く";
@@ -392,11 +397,8 @@
 "What's New" = "新機能";
 "See what's new in this version" = "このバージョンの新機能を見る";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ の新機能";
-"Build your own post time from relative time, weekday, date and time, in any order" = "相対時間・曜日・日付・時刻を好きな順番で組み合わせて投稿時刻を表示";
-"See each kind of cache with its size and choose what to clear" = "キャッシュを種類ごとにサイズ付きで表示し、消去する項目を選べます";
-"Today's Numbers" = "今日の統計";
-"The card at the top of the settings shows today's blocked ads and hidden posts" = "設定上部のカードに、今日ブロックした広告と非表示にした投稿の数を表示";
-"Ads between the replies of a thread are blocked too" = "スレッドの返信の間に入る広告もブロック";
+"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "「リンクをコピー」で作られる threads.com/share/ の短縮リンクを通常の投稿リンクに置き換え、共有者の情報を残しません";
+"Sponsored posts mixed into the feed itself are hidden too" = "フィードに混ざったスポンサー投稿も非表示にします";
 "Updated to the latest version" = "最新バージョンにアップデートしました";
 "Get Started" = "はじめる";
 
@@ -573,6 +575,14 @@
 "Tap: playing music" = "タップ：音楽を再生";
 "Disable Music Autoplay" = "音楽の自動再生をオフ";
 "Music added to posts won't play by itself; tap the music to play it" = "投稿に追加された音楽は自動で再生されません。音楽をタップすると再生します";
+"Show Video Time" = "動画の再生時間を表示";
+"Shows the current time and length above the progress bar of a video" = "動画のシークバーの上に現在の再生位置と長さを表示します";
+"Time Style" = "時間の表示";
+"Left" = "左";
+"Right" = "右";
+"Remaining" = "残り";
+"Split" = "両端";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "左・右：その側に 0:12 / 1:30 を表示\n残り：右側に -1:18 を表示\n両端：左に 0:12、右に 1:30";
 "Music autoplay blocked" = "音楽の自動再生をブロックしました";
 "Save Cover Photo" = "カバー写真を保存";
 "Cover Photo" = "カバー写真";

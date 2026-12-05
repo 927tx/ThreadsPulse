@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.33.0**
+Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.34.0**
 
 不需要越獄：用 GitHub Actions 就能編譯出注入好的 Threads IPA，再用自己的簽名工具安裝。
 
@@ -13,9 +13,10 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.33.0
 | 廣告與隱私 | 去除廣告 | 隱藏動態與回覆之間的贊助串文 |
 | | 停用截圖偵測 | 截圖或錄影時，Threads 不會偵測到 |
 | | 阻擋分析回傳 | 不回傳瀏覽、停留時間與點擊等使用紀錄，推薦內容可能較不精準（預設關閉） |
-| | 移除網址追蹤碼 | 複製、分享或開啟連結時，自動移除 `xmt`、`igshid`、`utm_*` 等追蹤參數，並解開 `l.threads.com` 跳轉 |
+| | 移除網址追蹤碼 | 複製、分享或開啟連結時，自動移除 `xmt`、`igshid`、`utm_*` 等追蹤參數，並解開 `l.threads.com` 跳轉；複製的 `threads.com/share/…` 短網址會換成一般串文連結 |
 | | 截圖時隱藏插件按鈕 | 截圖或錄影時，畫面上不會出現 ThreadsPulse 的按鈕 |
 | 媒體下載 | 下載按鈕 | 串文右上角 ↓：點選下載全部圖片與影片（多個檔案同時下載），長按可選擇僅下載圖片或影片、查看串文內容或開啟下載管理 |
+| | 僅在串文頁面顯示 | 主頁和個人檔案不顯示下載按鈕，點進串文後才會出現（預設關閉） |
 | | 整串下載按鈕 | 串文頁右上角：點一下自動捲動整串，收集所有圖片與影片（含回覆）並下載；進度顯示在頂部列下方，進行中可停止或取消，長按開啟下載管理 |
 | | 下載管理 | 下載中、佇列（可暫停、排序、移除）、失敗重試與依日期分組的紀錄；可搜尋作者或串文代碼，並篩選影片、圖片或失敗項目 |
 | | 全螢幕下載 | 全螢幕檢視時 ↓ 在「⋯」旁邊：點選儲存目前的圖片或影片，長按可下載串文中所有圖片或所有影片 |
@@ -33,6 +34,7 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.33.0
 | | 影片格式 | 保留 HDR（HEVC 10-bit，保留 HLG／PQ）或相容性優先（H.264 SDR） |
 | 播放器 | 停用自動播放 | 瀏覽動態時，影片不會自動播放，點選後才會開始播放 |
 | | 停用音樂自動播放 | 串文附加的音樂不會自動播放，點選音樂才會播放（預設關閉） |
+| | 顯示影片時間 | 在影片進度列上方顯示目前時間與總長度（例如 `0:12 / 1:30`，預設關閉）；樣式可選左、右、剩餘（`-1:18`）或兩側 |
 | | 預設播放速度 | 1x／1.25x／1.5x／2x，長按 2 倍速放開後也會回到此速度 |
 | 首頁動態 | 保留動態位置 | 從背景返回時，首頁不重新整理、不跳回頂端，也不切換分頁；保留時間可選 10 分鐘／30 分鐘／不限時間 |
 | | 停用下拉重新整理 | 在首頁頂端下拉時，不會重新整理也不會回彈 |
@@ -68,6 +70,7 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.33.0
 | 介面與互動 | 按讚確認 | 點愛心時會先顯示確認提示，收回時不會詢問 |
 | | 串文時間格式 | 自訂組合：相對時間、星期、日期、時間可各自開關並拖曳排序，可選分隔符號、年份顯示方式、星期簡寫或全名與是否顯示秒，並有即時預覽（例如 `3 小時 · 11月27日 15:59`） |
 | | 固定底部標籤列 | 滑動時底部標籤列不會自動隱藏 |
+| | 略過開啟動畫 | 開啟 App 時不顯示 Threads 標誌動畫（預設關閉） |
 | | 複製個人檔案資訊 | 在個人檔案長按姓名、用戶名稱、個人簡介或大頭貼，即可複製相關資訊 |
 | | 串文內容選單 | 長按串文右上角「⋯」，或從下載按鈕選單選「串文內容」：選取文字、快速翻譯、複製全文、屏蔽作者或關鍵字；引用的串文會讀取被引用者的內容 |
 | | 長按首頁標籤開啟設定 | 長按底部的首頁標籤時，改為開啟 ThreadsPulse 設定（預設開啟） |
@@ -265,11 +268,12 @@ ThreadsPulse/
 - **下拉重新整理**：在首頁的 `scrollViewDidScroll:` 裡，使用者拖動時不讓位置超過頂端，下拉元件就不會觸發。
 - **點首頁標籤**：新版分頁列（`BCNLucentTabBarCoordinator`）重複點選同一分頁時，先判斷首頁是否在頂端，再依開關決定是否讓 Threads 處理這次點擊（`tabBarController:shouldSelectTab:`、`didSelectTab:previousTab:`、`handleTabBarDoubleTap:`）。舊版分頁列（`BCNLegacyTabBarController`）的判斷在 Swift 裡攔不到，改成記下點擊時間，1 秒內攔截首頁的往上捲動與重新整理；這組備援 hook 只在第一次點舊版分頁列時才啟用。
 - **固定底部標籤列**：不讓 `BCNLucentTabBarCoordinator` 收到 `scrollViewDidScroll:`／`scrollViewDidEndScrolling:`，並把 iOS 26 的 `tabBarMinimizeBehavior` 設為 never。
+- **略過開啟動畫**：隱藏 `BCNLaunchAnimationView` 與 `BCNLaunchScreenAnimationViewController` 的畫面（Threads 透過遠端設定 `bcn_ios_native_launch_animation` 開啟的動畫），動態會直接顯示。iOS 在程式執行前顯示的啟動畫面無法更改。
 - **側載相容修正**：載入時存一筆測試資料到鑰匙圈，讀回系統實際指派的存取群組；Team ID 不是 Meta 的（`MH9GU9K5PX`）才啟用。改寫 App 本身各映像檔（主程式與 `Frameworks/`）符號指標表裡的 `SecItemAdd`／`CopyMatching`／`Update`／`Delete`，把 Threads 指定的群組換成實際可用的群組；`containerURLForSecurityApplicationGroupIdentifier:` 回傳 nil 時改用 `Library/ThreadsPulseAppGroups/<群組>`。Threads 沒有用 iCloud，所以不處理 CloudKit。
 - **複製個人檔案資訊**：可複製姓名（`fullNameLabel`）、用戶名稱（`usernameLabel`，不含 `@`）或個人簡介。在 `BCNProfileHeaderView` 的大頭貼、`fullNameLabel`、`usernameLabel`、`IGProfileBioView` 加上長按手勢；個人簡介全文取自 `_fullCollapsibleBioString`（收合時）或 `_stringForView`。功能關閉時手勢不會啟動，Threads 原本的長按照常運作。
 - **隱藏搜尋／Instagram 按鈕**：在 `BCNProfileViewController` 的 `viewDidLayoutSubviews` 隱藏 `$__lazy_storage_$_searchButton`、`$__lazy_storage_$_appSwitcherButton`，連同只包著它們的外層容器一起隱藏。在 stack view 裡會自動靠攏；不在的話，把同一排的其他按鈕用 transform 移過去補位（兩個都隱藏時取較大的位移，不會重複相加）。
 - **推薦帳號／追蹤建議**：`BCNAYMFSectionController`（「為你推薦」區塊）依 `placement` 判斷位置：0 首頁動態、3 個人檔案由「推薦帳號」控制，2 搜尋頁由「追蹤建議」控制。
-- **串文興趣詢問**：在 IGListKit 讀取 `diffIdentifier` 時，把串文 `BCNPostViewModel` 的 `shouldForceHideSeeMoreSeeLessUnit` 設為 true，整列不會加入，也不會留下空白；備用做法是 `BCNFeedItemSeeMoreSeeLessCell` 高度回傳 0 並隱藏，批次詢問的 section controller 項目數回傳 0。
+- **串文興趣詢問**：在 IGListKit 讀取 `diffIdentifier` 時，把串文 `BCNPostViewModel` 的 `shouldForceHideSeeMoreSeeLessUnit` 設為 true，整列不會加入，也不會留下空白；仍出現的詢問列（例如開啟設定前就已載入的串文）會被記下，並在 `IGListAdapter` 把高度設為 0；再備用的做法是 `BCNFeedItemSeeMoreSeeLessCell` 高度回傳 0 並隱藏，批次詢問的 section controller 項目數回傳 0。
 - **使用外部瀏覽器開啟連結**：攔截 `BCNLinkHandlerImpl` 的兩個 `handleLinkWithURL:` 方法（ObjC 協定，呼叫走 ObjC 派送）。先解開 `l.threads.com` 跳轉包裝；`threads.net`／`threads.com` 和非網頁連結維持原本行為，其他一律用 `-[UIApplication openURL:]` 開啟（開啟「移除網址追蹤碼」時會一併清掉追蹤參數）。
 - **三指長按**：手勢辨識器同時辨識、開始時暫時停用同一批觸控上的其他手勢，避免放開手指後又觸發原本按到的按鈕。
 - **長按首頁標籤開啟設定**：攔截 `-[BCNLucentTabBarCoordinator handleTabBarLongPress:]`。長按一開始落在第一個（首頁）標籤按鈕上時，開啟 ThreadsPulse 設定並吃掉這次手勢的後續；長按其他標籤（例如個人檔案標籤切換帳號）照常運作。
@@ -284,6 +288,7 @@ ThreadsPulse/
 - **隱藏追蹤對象建議**：`BCNUserRecommendationsViewController` 以彈出方式出現時攔截 `presentViewController:`；推入的頁面不受影響。
 - **隱藏 Instagram 聯繫對象**：以相同方式攔截 `BCNRecommendedAccountsViewController` 、`BCNFollowListPrefollowViewController` 與 `BCNPrefollowing` 畫面（「追蹤你的 Instagram 聯繫對象」）。
 - **停用音樂自動播放**：串文音樂由 `IGAudioPlayer`／`IGStatelessAudioPlayer` 播放。除非剛點選音樂列，否則攔下 `startPlaybackWith:`；點選後立即開啟喇叭（`setAudioEnabled:with:`）時，以原本的播放原因啟動被攔下的播放器。
+- **顯示影片時間**：在 `BCNVideoControlsView` 的 `scrubberView` 上方加上標籤，控制列在畫面上時每秒更新四次，以 `progress` × `totalDuration` 計算（Swift 直接寫入進度，不經過 ObjC setter）；Threads 自己的已播放／剩餘時間標籤出現時（拖曳進度列時）會先隱藏。
 - **背景圖**：長按 `BCNProfileCoverPhotoView`，從其 `BCNCoverPhotoView` → `IGImageView.imageSpecifier` 取得網址，取不到時改存畫面上的圖片。
 - **檔名與發文時間**：發文時間由串文代碼推算（Threads 的 ID 為自 2011-08-24 21:07:01.721 UTC 起的毫秒數左移 23 位元），並透過 `PHAssetCreationRequest` 設定 `originalFilename` 與 `creationDate`。
 

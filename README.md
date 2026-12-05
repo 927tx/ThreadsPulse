@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-An iOS tweak for Threads (`com.burbn.barcelona`). Current version: **1.33.0**
+An iOS tweak for Threads (`com.burbn.barcelona`). Current version: **1.34.0**
 
 No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using GitHub Actions, then install it with your own signing tool.
 
@@ -13,9 +13,10 @@ No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using
 | Ads & Privacy | Block Ads | Hide sponsored posts in the feed and between replies |
 | | Block Screenshot Detection | Threads won't know when you take a screenshot or record the screen |
 | | Block Analytics | Stop Threads from sending usage data such as what you view, how long you stay and what you tap. Recommendations may become less accurate (off by default) |
-| | Remove URL Tracking | Strip `xmt`, `igshid`, `utm_*` and more when copying, sharing or opening links, and unwrap `l.threads.com` redirects |
+| | Remove URL Tracking | Strip `xmt`, `igshid`, `utm_*` and more when copying, sharing or opening links, and unwrap `l.threads.com` redirects; a copied `threads.com/share/…` short link is replaced with the plain post link |
 | | Hide Buttons in Screenshots | ThreadsPulse buttons don't appear in screenshots or screen recordings |
 | Media Download | Download Button | ↓ at the top-right of a post: tap to download all photos and videos (several files at once); long-press to choose photos or videos only, see the post text or open the download manager |
+| | Only on Post Pages | Hides the download button in feeds and on profiles; it appears after you open a post (off by default) |
 | | Thread Download Button | At the top-right of a thread page: tap to scroll through the whole thread and download every photo and video, replies included. Progress shows under the top bar; stop or cancel while it works, long-press to open the download manager |
 | | Download Manager | Active downloads, a queue (pause, reorder, remove), failed items to retry and history grouped by day; search by author or post code and filter by videos, photos or failed |
 | | Full-Screen Download | In full-screen view, ↓ sits next to "⋯": tap to save the image or video on screen; long-press to save all images or all videos in the post |
@@ -33,6 +34,7 @@ No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using
 | | Video Format | Keep HDR (HEVC 10-bit, HLG/PQ kept) or Compatible (H.264 SDR) |
 | Player | Disable Autoplay | Videos in the feed won't play until you tap them |
 | | Disable Music Autoplay | Music added to posts won't play by itself; tap the music to play it (off by default) |
+| | Show Video Time | Shows the current time and length (e.g. `0:12 / 1:30`) above a video's progress bar (off by default); style: left, right, remaining (`-1:18`) or split |
 | | Default Playback Speed | 1x / 1.25x / 1.5x / 2x; videos return to it after you release a long-press 2x |
 | Home Feed | Keep Feed Position | Coming back from the background won't refresh the home feed, jump to the top or switch tabs. Keep for 10 min / 30 min / No Limit |
 | | Disable Pull to Refresh | Pulling down at the top of the home feed won't refresh it, and the feed stops at the top without bouncing |
@@ -68,6 +70,7 @@ No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using
 | Interface & Interactions | Like Confirmation | Ask before a like is sent, to prevent accidental taps. Removing a like won't ask |
 | | Post Time Format | Build your own: turn relative time, weekday, date and time on or off and drag them into order, pick the separator, when to show the year, a short or full weekday and whether to show seconds, with a live preview (e.g. `3h · 27 Nov 15:59`) |
 | | Keep Tab Bar Visible | Scrolling won't hide the tab bar at the bottom |
+| | Skip Launch Animation | Hides the Threads logo animation when the app opens (off by default) |
 | | Post Text Menu | Long-press "⋯" at the top-right of a post, or choose Post Text in the download button's menu: select text, quick-translate, copy, or mute the author or a keyword; for a quoted post it reads the quoted post |
 | | Copy Profile Info | On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio |
 | | Long-Press Home Tab for Settings | Long-pressing the Home tab at the bottom opens ThreadsPulse settings instead (on by default) |
@@ -265,11 +268,12 @@ ThreadsPulse/
 - **Pull to refresh**: in the home feed's `scrollViewDidScroll:`, the offset is kept from going past the top while dragging, so the refresh control never triggers.
 - **Home tab**: with the new tab bar (`BCNLucentTabBarCoordinator`), re-selecting the same tab first checks whether the feed is at the top, then decides whether Threads gets to handle the tap (`tabBarController:shouldSelectTab:`, `didSelectTab:previousTab:`, `handleTabBarDoubleTap:`). The legacy tab bar (`BCNLegacyTabBarController`) decides in Swift where it can't be intercepted, so the tap time is recorded and upward scrolls / refreshes of the feed are blocked for 1 s. These fallback hooks are only installed the first time the legacy tab bar is tapped.
 - **Keep Tab Bar Visible**: keeps `scrollViewDidScroll:` / `scrollViewDidEndScrolling:` from reaching `BCNLucentTabBarCoordinator`, and sets iOS 26's `tabBarMinimizeBehavior` to never.
+- **Skip Launch Animation**: hides `BCNLaunchAnimationView` and the view of `BCNLaunchScreenAnimationViewController` (the animation Threads enables remotely as `bcn_ios_native_launch_animation`), so the feed shows through right away. iOS's own launch screen, shown before any code runs, can't be changed.
 - **Sideload Compatibility Fix**: on load, stores a probe item in the keychain and reads back the access group the system actually assigned. It only activates when the Team ID isn't Meta's (`MH9GU9K5PX`). It rewrites `SecItemAdd` / `CopyMatching` / `Update` / `Delete` in the symbol pointer tables of the app's own images (main executable and `Frameworks/`) to swap Threads' access groups for the usable one, and falls back to `Library/ThreadsPulseAppGroups/<group>` when `containerURLForSecurityApplicationGroupIdentifier:` returns nil. Threads doesn't use iCloud, so CloudKit isn't touched.
 - **Copy Profile Info**: copies the name (`fullNameLabel`), username (`usernameLabel`, without `@`) or bio. Adds long-press gestures to the profile picture, `fullNameLabel`, `usernameLabel` and `IGProfileBioView` in `BCNProfileHeaderView`. The full bio comes from `_fullCollapsibleBioString` (when collapsed) or `_stringForView`. When the feature is off the gestures don't begin, so Threads' own long-press works as usual.
 - **Hide Search / Instagram Button**: hides `$__lazy_storage_$_searchButton` and `$__lazy_storage_$_appSwitcherButton` of `BCNProfileViewController` in `viewDidLayoutSubviews`, together with any wrapper view that holds only them. Inside a stack view the gap closes by itself; otherwise the buttons in the same row are shifted with a transform to fill it (when both are hidden, the larger shift is used rather than the sum).
 - **Suggested Accounts / Search Suggestions**: `BCNAYMFSectionController` (the "Suggested for you" unit) is checked by its `placement`: 0 (home feed) and 3 (profiles) follow Suggested Accounts, 2 (search page) follows Search Suggestions.
-- **Post Interest Prompts**: `shouldForceHideSeeMoreSeeLessUnit` of the post's `BCNPostViewModel` is set when IGListKit reads its `diffIdentifier`, so the row is left out without a gap; as a fallback `BCNFeedItemSeeMoreSeeLessCell` returns a height of 0 and is hidden, and the batched prompt's section controller returns 0 items.
+- **Post Interest Prompts**: `shouldForceHideSeeMoreSeeLessUnit` of the post's `BCNPostViewModel` is set when IGListKit reads its `diffIdentifier`, so the row is left out without a gap; a prompt row that still appears (for example on posts already in the feed when the setting is turned on) is remembered per section and sized to 0 in `IGListAdapter`; as a further fallback `BCNFeedItemSeeMoreSeeLessCell` returns a height of 0 and is hidden, and the batched prompt's section controller returns 0 items.
 - **Open Links in External Browser**: hooks both `handleLinkWithURL:` methods of `BCNLinkHandlerImpl` (an ObjC protocol, so calls go through ObjC dispatch). `l.threads.com` redirect wrappers are unwrapped first; `threads.net` / `threads.com` and non-web links keep the original behaviour, everything else is opened with `-[UIApplication openURL:]` (tracking parameters are removed when Remove URL Tracking is on).
 - **Three-finger long-press**: the recognizer runs simultaneously with others and, once it begins, briefly disables the other recognizers on the same touches, so lifting your fingers doesn't also trigger the button you first touched.
 - **Long-Press Home Tab for Settings**: hooks `-[BCNLucentTabBarCoordinator handleTabBarLongPress:]`. When the press begins on the first (Home) tab button, ThreadsPulse settings open and the rest of that gesture is swallowed; long-presses on other tabs (e.g. switching accounts on the profile tab) work as usual.
@@ -284,6 +288,7 @@ ThreadsPulse/
 - **Hide Follow Suggestions**: intercepts `presentViewController:` when `BCNUserRecommendationsViewController` is presented as a sheet; pushed pages aren't affected.
 - **Hide Instagram Connections**: same approach for `BCNRecommendedAccountsViewController` , `BCNFollowListPrefollowViewController` and the `BCNPrefollowing` screens ("Follow your Instagram connections").
 - **Disable Music Autoplay**: post music plays through `IGAudioPlayer` / `IGStatelessAudioPlayer`. `startPlaybackWith:` is held unless the music row was just tapped; turning the speaker on (`setAudioEnabled:with:`) right after a tap starts a held player with its own start reason.
+- **Show Video Time**: a label above `scrubberView` in `BCNVideoControlsView`, updated four times a second from `progress` × `totalDuration` while the controls are on screen (Swift sets the progress directly, past the ObjC setter). Hidden while Threads shows its own elapsed / remaining labels (during scrubbing).
 - **Cover photo**: a long-press on `BCNProfileCoverPhotoView` reads the URL from its `BCNCoverPhotoView` → `IGImageView.imageSpecifier`, falling back to the image on screen.
 - **File names / post date**: the post time comes from the shortcode (Threads IDs are milliseconds since 2011-08-24 21:07:01.721 UTC, shifted left 23 bits); saved through `PHAssetCreationRequest` with `originalFilename` and `creationDate`.
 

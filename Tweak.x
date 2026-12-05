@@ -70,6 +70,18 @@ static UIView *TPFindView(UIView *root, Class cls, int maxDepth) {
     return nil;
 }
 
+// The first text or link among pasteboard items.
+static NSString *TPFirstText(NSArray<NSDictionary *> *items) {
+    for (NSDictionary *d in items) {
+        if (![d isKindOfClass:[NSDictionary class]]) continue;
+        for (id v in d.allValues) {
+            if ([v isKindOfClass:[NSURL class]]) return [v absoluteString];
+            if ([v isKindOfClass:[NSString class]] && [v containsString:@"http"]) return v;
+        }
+    }
+    return nil;
+}
+
 static NSArray *TPCleanItems(NSArray *items) {
     NSMutableArray *out = [NSMutableArray arrayWithCapacity:items.count];
     for (id it in items) {
@@ -150,6 +162,103 @@ static void TPCountAds(id items) {
 
 %end
 
+// Threads' newer "Copy link" gives a short link (threads.com/share/<code>) whose code itself tells
+// Meta who shared it, so there's no parameter to remove. The link is opened once in the background
+// to find the post it points to; when that is a plain post link, it replaces the short link on the
+// clipboard (only if nothing else was copied meanwhile).
+@interface TPShareResolver : NSObject <NSURLSessionTaskDelegate>
+@property (nonatomic, strong) NSURL *found;
+@end
+@implementation TPShareResolver
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response
+        newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler {
+    NSURL *u = request.URL;
+    if ([u.path containsString:@"/post/"]) { self.found = u; completionHandler(nil); return; }
+    completionHandler(request);
+}
+@end
+
+static NSRegularExpression *TPShareLinkRegex(void) {
+    static NSRegularExpression *re;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        re = [NSRegularExpression regularExpressionWithPattern:@"https?://(?:www\\.)?threads\\.(?:com|net)/share/[A-Za-z0-9_\\-]+/?"
+                                                       options:NSRegularExpressionCaseInsensitive error:nil];
+    });
+    return re;
+}
+
+// A post link from the page itself, for when the short link answers with a page instead of a redirect.
+static NSURL *TPPostLinkInHTML(NSString *html) {
+    if (!html.length) return nil;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:
+        @"(?:rel=\"canonical\"[^>]*href|property=\"og:url\"[^>]*content)=\"(https://www\\.threads\\.(?:com|net)/@[^\"]+/post/[^\"]+)\""
+                                                                        options:0 error:nil];
+    NSTextCheckingResult *m = [re firstMatchInString:html options:0 range:NSMakeRange(0, MIN(html.length, (NSUInteger)400000))];
+    if (!m) return nil;
+    NSString *u = [[html substringWithRange:[m rangeAtIndex:1]] stringByReplacingOccurrencesOfString:@"&amp;" withString:@"&"];
+    return [NSURL URLWithString:u];
+}
+
+static void TPExpandShareLinks(NSString *text, NSInteger changeCount) {
+    if (![TPPrefs boolForKey:TPKeyStripTracking] || text.length < 20 || text.length > 4000) return;
+    if ([text rangeOfString:@"/share/"].location == NSNotFound) return;
+    NSTextCheckingResult *m = [TPShareLinkRegex() firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+    if (!m) return;
+    // One copy can pass through several of the setters below; resolve it once.
+    static NSInteger lastChange = -1;
+    if (changeCount == lastChange) return;
+    lastChange = changeCount;
+    NSString *shortLink = [text substringWithRange:m.range];
+    NSURL *url = [NSURL URLWithString:shortLink];
+    if (!url) return;
+
+    TPShareResolver *resolver = [TPShareResolver new];
+    NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    cfg.timeoutIntervalForRequest = 8;
+    cfg.HTTPAdditionalHeaders = @{ @"User-Agent": @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" };
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg delegate:resolver delegateQueue:nil];
+    [[session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+        NSURL *post = resolver.found;
+        if (!post && [resp.URL.path containsString:@"/post/"]) post = resp.URL;
+        if (!post && data.length) post = TPPostLinkInHTML([[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]);
+        [session finishTasksAndInvalidate];
+        NSURL *clean = post ? [TPURLCleaner cleanURL:post] : nil;
+        NSString *host = clean.host.lowercaseString;
+        if (!clean || !([host hasSuffix:@"threads.com"] || [host hasSuffix:@"threads.net"]) || ![clean.path containsString:@"/post/"]) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIPasteboard *pb = UIPasteboard.generalPasteboard;
+            if (pb.changeCount != changeCount) return;   // something else was copied meanwhile
+            pb.string = [text stringByReplacingOccurrencesOfString:shortLink withString:clean.absoluteString];
+            TPDebug(TPL(@"Cleaned tracking from copied link"));
+        });
+    }] resume];
+}
+
+// Some of Threads' "Copy link" buttons (the profile's, the post's share link) write to the
+// clipboard in ways the setters below don't see. Whatever this app copies is checked once more
+// right after the change and fixed if it still holds a tracking parameter or a share short link.
+static void TPWatchPasteboard(void) {
+    [NSNotificationCenter.defaultCenter addObserverForName:UIPasteboardChangedNotification object:nil
+                                                     queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+        UIPasteboard *pb = UIPasteboard.generalPasteboard;
+        if (n.object != pb || ![TPPrefs boolForKey:TPKeyStripTracking]) return;
+        // Copied through the setters below: already cleaned and checked there.
+        if (pb.changeCount == gTPOwnPasteboardChange) return;
+        if (!pb.hasStrings && !pb.hasURLs) return;
+        if (pb.hasImages) return;
+        NSString *text = pb.string ?: pb.URL.absoluteString;
+        if (text.length < 8 || text.length > 4000) return;
+        NSString *clean = [TPURLCleaner cleanString:text];
+        if (![clean isEqualToString:text]) {
+            pb.string = clean;   // goes through setString: below, which also expands a share link
+            TPDebug(TPL(@"Cleaned tracking from copied link"));
+            return;
+        }
+        TPExpandShareLinks(text, pb.changeCount);
+    }];
+}
+
 %group Tracking
 
 %hook UIPasteboard
@@ -158,10 +267,13 @@ static void TPCountAds(id items) {
     if (![c isEqual:url]) TPDebug(TPL(@"Cleaned tracking from copied link"));
     %orig(c);
     gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
+    if (self == UIPasteboard.generalPasteboard) TPExpandShareLinks(c.absoluteString, gTPOwnPasteboardChange);
 }
 - (void)setString:(NSString *)string {
-    %orig([TPURLCleaner cleanString:string]);
+    NSString *c = [TPURLCleaner cleanString:string];
+    %orig(c);
     gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
+    if (self == UIPasteboard.generalPasteboard) TPExpandShareLinks(c, gTPOwnPasteboardChange);
 }
 - (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items {
     NSMutableArray *out = [NSMutableArray array];
@@ -176,6 +288,7 @@ static void TPCountAds(id items) {
     }
     %orig(out);
     gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
+    if (self == UIPasteboard.generalPasteboard) TPExpandShareLinks(TPFirstText(out), gTPOwnPasteboardChange);
 }
 %end
 
@@ -262,12 +375,21 @@ static TPMenuItem *TPManagerMenuItem(void) {
     return [TPMenuItem itemWithKey:@"Download Manager" symbol:@"tray.full" handler:^{ [TPDownloadManagerViewController present]; }];
 }
 
+static BOOL TPIsThreadDetailVCClass(Class cls);
+// "Only on Post Pages": the post and reply buttons show only inside a post's page.
+static BOOL TPDownloadButtonAllowedHere(UIView *v) {
+    if (![TPPrefs boolForKey:TPKeyDownloadPostOnly]) return YES;
+    for (UIResponder *r = v; r; r = r.nextResponder)
+        if ([r isKindOfClass:[UIViewController class]] && TPIsThreadDetailVCClass(r.class)) return YES;
+    return NO;
+}
+
 static void TPEnsureVideoButton(UIView *host) {
     UIButton *b = objc_getAssociatedObject(host, kTPButtonKey);
     CGSize sz = host.bounds.size;
     // Full-screen (lightbox) pages have their own button in the top bar, next to Threads' controls.
     BOOL want = host.window && [TPPrefs boolForKey:TPKeyShowDownloadBtn] && sz.width >= 120 && sz.height >= 120
-                && !TPInsideFeedMediaCell(host) && !TPLightboxController(host);
+                && !TPInsideFeedMediaCell(host) && !TPLightboxController(host) && TPDownloadButtonAllowedHere(host);
     if (!want) { b.hidden = YES; return; }
 
     const CGFloat d = 38;
@@ -1339,7 +1461,8 @@ static void TPEnsureBatchButton(UIView *cell) {
     // Wide, short media (e.g. a panorama strip ~60 pt tall) still gets a button: anything at least
     // as tall as the button plus a little margin qualifies.
     const CGFloat d = 38;
-    BOOL want = cell.window && [TPPrefs boolForKey:TPKeyShowDownloadBtn] && sz.width >= 150 && sz.height >= d + 6;
+    BOOL want = cell.window && [TPPrefs boolForKey:TPKeyShowDownloadBtn] && sz.width >= 150 && sz.height >= d + 6
+                && TPDownloadButtonAllowedHere(cell);
     if (!want) { b.hidden = YES; return; }
 
     if (!b) {
@@ -1908,7 +2031,7 @@ static void TPEnsureLightboxButton(UIView *host) {
     const CGFloat d = 32;
     if (!b) {
         __weak UIViewController *wvc = vc;
-        UIView *(^current)(void) = ^UIView *{ return wvc ? objc_getAssociatedObject(wvc, kTPLBHostKey) : nil; };
+        UIView *(^current)(void) = ^UIView *{ return wvc ? ((TPWeakBox *)objc_getAssociatedObject(wvc, kTPLBHostKey)).object : nil; };
         TPMenuItem *one = [TPMenuItem itemWithKey:@"Download This Image" symbol:@"photo"
                                              handler:^{ UIView *h = current(); if (h) TPDownloadLightboxImages(h, NO); }];
         TPMenuItem *all = [TPMenuItem itemWithKey:@"Download All Images in Post" symbol:@"photo.on.rectangle.angled"
@@ -1927,8 +2050,10 @@ static void TPEnsureLightboxButton(UIView *host) {
         objc_setAssociatedObject(vc, kTPLBBarBtnKey, b, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         b.alpha = 0;   // the follower fades it in once the top bar has settled
     }
-    if (objc_getAssociatedObject(vc, kTPLBHostKey) != host) TPLBUpdateMenu(b, host, isVideo);
-    objc_setAssociatedObject(vc, kTPLBHostKey, host, OBJC_ASSOCIATION_ASSIGN);
+    TPWeakBox *hostBox = objc_getAssociatedObject(vc, kTPLBHostKey);
+    if (!hostBox) { hostBox = [TPWeakBox new]; objc_setAssociatedObject(vc, kTPLBHostKey, hostBox, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    if (hostBox.object != host) TPLBUpdateMenu(b, host, isVideo);
+    hostBox.object = host;
 
     // Live in the same container as Threads' "✕" and "⋯" so we share its fades and offsets.
     UIView *container = TPLBCommonAncestor(close, more, root);
@@ -1993,7 +2118,11 @@ static BOOL gTPApplyingDefault;       // ThreadsPulse is applying the default sp
 static const void *kTPUserStartedKey = &kTPUserStartedKey;
 static const void *kTPTouchStartKey  = &kTPTouchStartKey;
 static const void *kTPHeldKey = &kTPHeldKey;
-static CFAbsoluteTime gTPLastTapAt = 0;
+// The last video the user tapped, and when: a recent tap lets only that video start, not one that
+// appears after tapping something else (an account in the switcher, a feed tab, a sheet).
+static CFAbsoluteTime gTPLastVideoTapAt = 0;
+static __weak UIView *gTPLastTappedVideo = nil;
+static void TPForgetVideoTap(void) { gTPLastVideoTapAt = 0; gTPLastTappedVideo = nil; }
 
 static id TPFNFPlayer(id inner) {
     Ivar iv = class_getInstanceVariable(object_getClass(inner), "_player");
@@ -2025,11 +2154,13 @@ static BOOL TPPlayerMayPlay(id player, long long reason) {
     if (![TPPrefs boolForKey:TPKeyNoAutoplay]) return YES;
     if (objc_getAssociatedObject(player, kTPUserStartedKey)) return YES;
     UIView *view = ((TPWeakBox *)objc_getAssociatedObject(player, kTPPlayerViewKey)).object;
-    BOOL tapped = CFAbsoluteTimeGetCurrent() - gTPLastTapAt < 1.5;
+    UIView *tappedVideo = gTPLastTappedVideo;
+    BOOL tapped = view && tappedVideo == view && CFAbsoluteTimeGetCurrent() - gTPLastVideoTapAt < 1.5;
     BOOL inFeed = !view || TPInsideFeedMediaCell(view);
     if (reason != 1 || tapped || !inFeed) {
         objc_setAssociatedObject(player, kTPUserStartedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if (reason != 1) TPDebug([NSString stringWithFormat:@"%@ (%lld)", TPL(@"Playback allowed"), reason]);
+        TPDebug([NSString stringWithFormat:@"%@ (%lld, %@)", TPL(@"Playback allowed"), reason,
+                    reason != 1 ? @"reason" : tapped ? @"tap" : @"not feed"]);
         return YES;
     }
     TPDebug([NSString stringWithFormat:@"%@ (%lld)", TPL(@"Autoplay blocked"), reason]);
@@ -2049,6 +2180,8 @@ static void TPPlayVideoAtTouch(UITouch *t) {
         if (cell) video = TPFindView(cell, vcls, 30);
     }
     if (!video) return;
+    gTPLastVideoTapAt = CFAbsoluteTimeGetCurrent();
+    gTPLastTappedVideo = video;
     id player = TPInnerPlayer(objc_getAssociatedObject(video, kTPPlayerKey));
     if (!player) { TPDebug(TPL(@"Tap: no video player found")); return; }
     objc_setAssociatedObject(player, kTPUserStartedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -2067,6 +2200,110 @@ static void TPPlayVideoAtTouch(UITouch *t) {
 }
 
 %group VideoSettings
+
+// Show Video Time: "0:12 / 1:30" (or the chosen style) above the progress bar of Threads' video controls
+// (BCNVideoControlsView). Threads keeps its own elapsed / remaining labels for scrubbing; ours is
+// shown only while those aren't, and follows the progress Threads sets on every frame.
+static const void *kTPVideoTimeKey = &kTPVideoTimeKey;
+static NSString *TPClock(double s) {
+    if (!(s >= 0) || isinf(s)) s = 0;
+    long t = lround(floor(s));
+    return t >= 3600 ? [NSString stringWithFormat:@"%ld:%02ld:%02ld", t / 3600, (t / 60) % 60, t % 60]
+                     : [NSString stringWithFormat:@"%ld:%02ld", t / 60, t % 60];
+}
+static BOOL TPLabelShowing(id v) {
+    if (![v isKindOfClass:[UILabel class]]) return NO;
+    UILabel *l = v;
+    return !l.hidden && l.alpha > 0.05 && l.text.length && l.bounds.size.width > 1;
+}
+static const void *kTPVideoTimeRightKey = &kTPVideoTimeRightKey;
+static UILabel *TPVideoTimeLabel(UIView *controls, const void *key) {
+    UILabel *label = objc_getAssociatedObject(controls, key);
+    if (!label) {
+        label = [UILabel new];
+        label.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightSemibold];
+        label.textColor = UIColor.whiteColor;
+        label.layer.shadowColor = UIColor.blackColor.CGColor;
+        label.layer.shadowOpacity = 0.6;
+        label.layer.shadowRadius = 2;
+        label.layer.shadowOffset = CGSizeZero;
+        label.userInteractionEnabled = NO;
+        objc_setAssociatedObject(controls, key, label, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (label.superview != controls) [controls addSubview:label];
+    return label;
+}
+static void TPPlaceVideoTime(UILabel *label, NSString *text, CGRect bar, BOOL right) {
+    label.text = text;
+    [label sizeToFit];
+    CGSize ls = label.bounds.size;
+    label.frame = CGRectMake(right ? CGRectGetMaxX(bar) - ls.width : CGRectGetMinX(bar), CGRectGetMinY(bar) - ls.height - 4, ls.width, ls.height);
+    label.hidden = NO;
+}
+static void TPUpdateVideoTime(UIView *controls) {
+    UILabel *left = objc_getAssociatedObject(controls, kTPVideoTimeKey);
+    UILabel *right = objc_getAssociatedObject(controls, kTPVideoTimeRightKey);
+    // Off by default: nothing is read from the controls then.
+    if (![TPPrefs boolForKey:TPKeyShowVideoTime]) { left.hidden = YES; right.hidden = YES; return; }
+    // Swift properties, read safely in case a Threads update renames them.
+    double total = [[TPDownloader safeValue:controls key:@"totalDuration"] doubleValue];
+    BOOL on = total > 0;
+    BOOL threadsShowing = TPLabelShowing([TPDownloader ivarValue:controls name:@"timeElapsedLabel"])
+                       || TPLabelShowing([TPDownloader ivarValue:controls name:@"timeRemainingLabel"]);
+    UIView *scrubber = [TPDownloader ivarValue:controls name:@"scrubberView"];
+    if (!on || threadsShowing || ![scrubber isKindOfClass:[UIView class]] || scrubber.bounds.size.width < 20) {
+        left.hidden = YES; right.hidden = YES; return;
+    }
+    double progress = [[TPDownloader safeValue:controls key:@"progress"] doubleValue];
+    double elapsed = MAX(0, MIN(1, progress)) * total;
+    CGRect bar = [controls convertRect:scrubber.bounds fromView:scrubber];
+    NSString *both = [NSString stringWithFormat:@"%@ / %@", TPClock(elapsed), TPClock(total)];
+    switch ([TPPrefs integerForKey:TPKeyVideoTimeStyle]) {
+        case 1:   // right: 0:12 / 1:30
+            left.hidden = YES;
+            TPPlaceVideoTime(TPVideoTimeLabel(controls, kTPVideoTimeRightKey), both, bar, YES);
+            break;
+        case 2:   // remaining, right: -1:18
+            left.hidden = YES;
+            TPPlaceVideoTime(TPVideoTimeLabel(controls, kTPVideoTimeRightKey),
+                             [@"-" stringByAppendingString:TPClock(total - elapsed)], bar, YES);
+            break;
+        case 3:   // split: 0:12 ... 1:30
+            TPPlaceVideoTime(TPVideoTimeLabel(controls, kTPVideoTimeKey), TPClock(elapsed), bar, NO);
+            TPPlaceVideoTime(TPVideoTimeLabel(controls, kTPVideoTimeRightKey), TPClock(total), bar, YES);
+            break;
+        default:  // left: 0:12 / 1:30
+            right.hidden = YES;
+            TPPlaceVideoTime(TPVideoTimeLabel(controls, kTPVideoTimeKey), both, bar, NO);
+            break;
+    }
+}
+
+// Swift sets the progress directly (not through the ObjC setter), so a timer reads it four times a
+// second while the controls are on screen.
+static const void *kTPVideoTimerKey = &kTPVideoTimerKey;
+static void TPVideoTimeTimer(UIView *controls) {
+    NSTimer *old = objc_getAssociatedObject(controls, kTPVideoTimerKey);
+    if (!controls.window || ![TPPrefs boolForKey:TPKeyShowVideoTime]) {
+        [old invalidate];
+        objc_setAssociatedObject(controls, kTPVideoTimerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (old.isValid) return;
+    __weak UIView *weak = controls;
+    NSTimer *t = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
+        UIView *c = weak;
+        if (!c || !c.window) { [timer invalidate]; return; }
+        TPUpdateVideoTime(c);
+    }];
+    [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
+    objc_setAssociatedObject(controls, kTPVideoTimerKey, t, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+%hook _TtC20BCNVideoControlsView20BCNVideoControlsView
+- (void)didMoveToWindow { %orig; TPVideoTimeTimer((UIView *)self); TPUpdateVideoTime((UIView *)self); }
+- (void)layoutSubviews { %orig; TPVideoTimeTimer((UIView *)self); TPUpdateVideoTime((UIView *)self); }
+%end
 
 %hook IGFNFVideoPlayer
 
@@ -2159,10 +2396,12 @@ static BOOL TPMusicAudioEnabled(id player) {
     return [player respondsToSelector:@selector(isAudioEnabled)] && ((BOOL (*)(id, SEL))objc_msgSend)(player, @selector(isAudioEnabled));
 }
 
-// The speaker icon was switched from off to on right after a tap on the music: start a held player, with the
-// reason its own start had (the sound call's reason is a different kind of value).
-static void TPMusicSoundTurnedOn(id player, BOOL enabled, BOOL wasEnabled) {
-    if (!enabled || wasEnabled || ![TPPrefs boolForKey:TPKeyNoMusicAutoplay]) return;
+// The speaker icon is being switched from off to on right after a tap on the music: start a held
+// player first, with the reason its own start had (the sound call's reason is a different kind of
+// value). The sound is turned on after that: turned on before the player runs, it stays silent even
+// though the icon shows on.
+static void TPMusicStartBeforeSound(id player, BOOL enabled) {
+    if (!enabled || ![TPPrefs boolForKey:TPKeyNoMusicAutoplay] || TPMusicAudioEnabled(player)) return;
     NSNumber *held = objc_getAssociatedObject(player, kTPMusicHeldKey);
     if (![held isKindOfClass:[NSNumber class]] || CFAbsoluteTimeGetCurrent() - gTPLastMusicTapAt > 1.5) return;
     objc_setAssociatedObject(player, kTPMusicUserKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -2182,9 +2421,8 @@ static void TPMusicSoundTurnedOn(id player, BOOL enabled, BOOL wasEnabled) {
     %orig;
 }
 - (void)setAudioEnabled:(BOOL)enabled with:(long long)reason {
-    BOOL was = TPMusicAudioEnabled(self);
+    TPMusicStartBeforeSound(self, enabled);
     %orig;
-    TPMusicSoundTurnedOn(self, enabled, was);
 }
 %end
 
@@ -2199,9 +2437,8 @@ static void TPMusicSoundTurnedOn(id player, BOOL enabled, BOOL wasEnabled) {
     %orig;
 }
 - (void)setAudioEnabled:(BOOL)enabled with:(long long)reason {
-    BOOL was = TPMusicAudioEnabled(self);
+    TPMusicStartBeforeSound(self, enabled);
     %orig;
-    TPMusicSoundTurnedOn(self, enabled, was);
 }
 %end
 
@@ -2220,9 +2457,8 @@ static void TPMusicSoundTurnedOn(id player, BOOL enabled, BOOL wasEnabled) {
                     CGPoint p = [t locationInView:nil];
                     CGFloat dx = p.x - [s[0] doubleValue], dy = p.y - [s[1] doubleValue];
                     if (dx * dx + dy * dy < 15 * 15 && CFAbsoluteTimeGetCurrent() - [s[2] doubleValue] < 0.6) {
-                        gTPLastTapAt = CFAbsoluteTimeGetCurrent();
                         if ([TPPrefs boolForKey:TPKeyNoAutoplay]) TPPlayVideoAtTouch(t);
-                        if ([TPPrefs boolForKey:TPKeyNoMusicAutoplay] && TPTouchIsOnMusic(t)) gTPLastMusicTapAt = gTPLastTapAt;
+                        if ([TPPrefs boolForKey:TPKeyNoMusicAutoplay] && TPTouchIsOnMusic(t)) gTPLastMusicTapAt = CFAbsoluteTimeGetCurrent();
                     }
                 }
             }
@@ -2374,6 +2610,28 @@ static void TPConfirm(NSString *title, NSString *actionTitle, void (^go)(void)) 
 }
 
 %group Interactions
+
+// The Threads logo animation shown each time the app opens (Threads turns it on remotely, as
+// bcn_ios_native_launch_animation). Hiding the view lets the feed show through right away; the
+// animation finishes unseen and Threads removes the view as usual. iOS's own launch screen, shown
+// before any code runs, can't be changed.
+%hook _TtC21BCNRootViewController22BCNLaunchAnimationView
+- (void)didMoveToWindow {
+    %orig;
+    if ([TPPrefs boolForKey:TPKeySkipLaunchAnimation]) ((UIView *)self).hidden = YES;
+}
+- (void)layoutSubviews {
+    %orig;
+    if ([TPPrefs boolForKey:TPKeySkipLaunchAnimation]) ((UIView *)self).hidden = YES;
+}
+%end
+
+%hook _TtC21BCNRootViewController38BCNLaunchScreenAnimationViewController
+- (void)viewDidLayoutSubviews {
+    %orig;
+    if ([TPPrefs boolForKey:TPKeySkipLaunchAnimation]) ((UIViewController *)self).view.hidden = YES;
+}
+%end
 
 %hook _TtC6BCNUFI12BCNUFIButton
 - (void)didEndTappingButtonOnPurpose:(id)sender {
@@ -3041,16 +3299,19 @@ static void TPInstallMuteRefreshSound(void) {
 
 %hook IGAccountSwitcher
 - (long long)switchToUser:(id)user destinationAppSurface:(id)surface destinationURL:(id)url entryPoint:(long long)point loggingData:(id)data {
+    TPForgetVideoTap();
     long long r = %orig;
     TPScheduleClipboardCheckAfterSwitch();
     return r;
 }
 - (long long)switchToUserWithPK:(id)pk destinationAppSurface:(id)surface destinationURL:(id)url entryPoint:(long long)point loggingData:(id)data {
+    TPForgetVideoTap();
     long long r = %orig;
     TPScheduleClipboardCheckAfterSwitch();
     return r;
 }
 - (void)recreateViewHierarchyForCurrentUserWithDestinationAppSurface:(id)surface {
+    TPForgetVideoTap();
     %orig;
     TPScheduleClipboardCheckAfterSwitch();
 }
@@ -3354,10 +3615,6 @@ static void TPDismissIfPresented(UIViewController *me) {
             || TPTreeContainsClass(vc, gTPFollowListPrefollowClass, 0)))) {
         TPDebug(TPL(@"Follow suggestions hidden"));
         return;
-    }
-    if ([TPPrefs boolForKey:TPKeyDebugToast] && vc && ![vc isKindOfClass:[UIAlertController class]]) {
-        UIViewController *shown = [vc isKindOfClass:[UINavigationController class]] ? ((UINavigationController *)vc).viewControllers.firstObject ?: vc : vc;
-        TPDebug([@"present: " stringByAppendingString:NSStringFromClass(shown.class)]);
     }
     %orig;
 }
@@ -4597,13 +4854,17 @@ static void TPUpdateUnsentLabel(UIView *cell) {
 %end
 
 @interface IGListAdapter : NSObject
+@property (nonatomic, weak) UICollectionView *collectionView;
 - (id)sectionControllerForSection:(NSInteger)section;
 @end
 
 // "Own line" mode: a header row's height comes from its section controller via IGListAdapter.
-// Which row is a header is only known once its cell is built, so remember it there (per section
-// controller) and have the section re-measured once.
+// Header rows are recognised by their view model when measured; one only recognised once its cell
+// is built is remembered there (per section controller) and its section re-measured once.
 static const void *kTPHeaderRowsKey = &kTPHeaderRowsKey;
+static const void *kTPNoLineRowsKey = &kTPNoLineRowsKey;   // rows that must not get the line (own name in the composer, a wrong guess)
+static const void *kTPInterestRowsKey = &kTPInterestRowsKey;   // rows holding "Interested in this post?"
+static const void *kTPInterestCollapsedKey = &kTPInterestCollapsedKey;
 
 // A taller header row makes Threads centre its content vertically, pushing the name down into the
 // new space. Give the content view back its natural height (top-aligned) so the extra line sits
@@ -5004,19 +5265,192 @@ static void TPTrackPendingNewAccountSection(NSString *pk, id sc) {
     [table addObject:sc];
 }
 
+static const void *kTPComposerKey = &kTPComposerKey;
+// Whether a collection view belongs to a composer (new post, reply, quote). Looked up once per view.
+static BOOL TPCollectionViewIsComposer(UIView *cv) {
+    if (!cv) return NO;
+    NSNumber *known = objc_getAssociatedObject(cv, kTPComposerKey);
+    if (known) return known.boolValue;
+    BOOL composer = NO, found = NO;
+    for (UIResponder *r = cv.nextResponder; r; r = r.nextResponder) {
+        if (![r isKindOfClass:[UIViewController class]]) continue;
+        found = YES;
+        if ([NSStringFromClass(r.class) containsString:@"Composer"]) { composer = YES; break; }
+    }
+    // Not in a window yet: decide later, once the view controllers are known.
+    if (found) objc_setAssociatedObject(cv, kTPComposerKey, @(composer), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return composer;
+}
+
+// Whether a row is a post header, known before its cell exists: a binding section controller keeps
+// one view model per row, and the header's is BCNFeedItemHeaderCellViewModel. Rows measured with
+// the extra line from the start don't grow later, so nothing moves while scrolling.
+// Feed posts' section controllers aren't binding ones, so they're also learned per class: once the
+// first row of a section controller class has been a header 3 times and never anything else, the
+// first row of a new one of that class is measured as a header straight away.
+static NSMutableDictionary<NSString *, NSNumber *> *gTPFirstRowHeaderCount;   // class -> count, -1 = not always
+static void TPLearnFirstRow(id sc, NSInteger item, BOOL isHeader) {
+    if (item != 0 || !sc) return;
+    if (!gTPFirstRowHeaderCount) gTPFirstRowHeaderCount = [NSMutableDictionary dictionary];
+    NSString *cls = NSStringFromClass([sc class]);
+    NSInteger n = gTPFirstRowHeaderCount[cls].integerValue;
+    if (n < 0) return;
+    gTPFirstRowHeaderCount[cls] = @(isHeader ? MIN(n + 1, 1000) : -1);
+}
+static BOOL TPFirstRowIsHeaderByClass(id sc, NSInteger item) {
+    if (item != 0 || !sc) return NO;
+    return gTPFirstRowHeaderCount[NSStringFromClass([sc class])].integerValue >= 3;
+}
+
+static BOOL TPRowIsHeaderModel(id sc, NSInteger item) {
+    if (TPFirstRowIsHeaderByClass(sc, item)) return YES;
+    static SEL vmSel;
+    if (!vmSel) vmSel = NSSelectorFromString(@"viewModels");
+    if (![sc respondsToSelector:vmSel]) return NO;
+    NSArray *vms = ((id (*)(id, SEL))objc_msgSend)(sc, vmSel);
+    if (![vms isKindOfClass:[NSArray class]] || item < 0 || (NSUInteger)item >= vms.count) return NO;
+    static NSMutableDictionary<NSString *, NSNumber *> *known;
+    if (!known) known = [NSMutableDictionary dictionary];
+    NSString *cls = NSStringFromClass([vms[item] class]);
+    NSNumber *is = known[cls];
+    if (!is) { is = @([cls containsString:@"FeedItemHeaderCellViewModel"]); known[cls] = is; }
+    return is.boolValue;
+}
+
+// A header row found only when its cell is made grows by the extra line after it was measured. Above
+// the visible area (scrolling up) that pushes everything below it down, so the content seems to
+// move faster than the finger; the scroll position is moved by the same amount to keep it still.
+static void TPInvalidateSectionKeepingOffset(id sc, UICollectionView *cv, NSIndexPath *path, CGFloat delta) {
+    UICollectionViewLayoutAttributes *a = [cv.collectionViewLayout layoutAttributesForItemAtIndexPath:path];
+    // A row starting above the top of the visible area pushes what's visible when it grows.
+    BOOL above = a && CGRectGetMinY(a.frame) < cv.contentOffset.y + cv.adjustedContentInset.top;
+    if (!above || delta == 0) { TPInvalidateSectionController(sc); return; }
+    __weak id weakSC = sc;
+    __weak UICollectionView *weakCV = cv;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id s = weakSC;
+        UICollectionView *c = weakCV;
+        id ctx = [s respondsToSelector:@selector(collectionContext)] ? [s performSelector:@selector(collectionContext)] : nil;
+        SEL inv = NSSelectorFromString(@"invalidateLayoutForSectionController:completion:");
+        if (!ctx || ![ctx respondsToSelector:inv] || !c) return;
+        CGPoint before = c.contentOffset;
+        // Checked again now, when the layout actually changes: the feed may have moved since, and
+        // sections may have been added or removed above it.
+        NSInteger sec = NSNotFound;
+        SEL secSel = NSSelectorFromString(@"sectionForSectionController:");
+        @try { if ([ctx respondsToSelector:secSel]) sec = ((NSInteger (*)(id, SEL, id))objc_msgSend)(ctx, secSel, s); } @catch (__unused id e) {}
+        UICollectionViewLayoutAttributes *now = sec != NSNotFound && sec >= 0 && sec < c.numberOfSections && path.item < [c numberOfItemsInSection:sec]
+            ? [c.collectionViewLayout layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:path.item inSection:sec]] : nil;
+        BOOL stillAbove = now && CGRectGetMinY(now.frame) < before.y + c.adjustedContentInset.top;
+        [UIView performWithoutAnimation:^{
+            ((void (*)(id, SEL, id, id))objc_msgSend)(ctx, inv, s, nil);
+            [c layoutIfNeeded];
+        }];
+        // Only if UIKit didn't already keep the position itself.
+        if (stillAbove && fabs(c.contentOffset.y - before.y) < 0.5) c.contentOffset = CGPointMake(before.x, before.y + delta);
+    });
+}
+
+// Block Ads, last line: some accounts (a server-side test) get ads mixed into the feed itself,
+// past the ad manager hooks above. Such a post is still built from ad-only cells (the ad
+// attachment and the "why am I seeing this ad" line), so the first of those marks its section as
+// an ad; every row of it is then measured with no height. Decided once per section.
+static const void *kTPAdSectionKey = &kTPAdSectionKey;
+static const void *kTPAdClipKey = &kTPAdClipKey;   // a cell's own clipsToBounds while it shows an ad row
+static void TPClipAdCell(UICollectionViewCell *cell) {
+    if (!cell) return;
+    if (!objc_getAssociatedObject(cell, kTPAdClipKey))
+        objc_setAssociatedObject(cell, kTPAdClipKey, @(cell.clipsToBounds), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    cell.clipsToBounds = YES;
+}
+static BOOL TPSectionIsAd(id sc) {
+    return sc && [objc_getAssociatedObject(sc, kTPAdSectionKey) boolValue] && [TPPrefs boolForKey:TPKeyBlockAds];
+}
+static BOOL TPIsAdCell(UICollectionViewCell *cell) {
+    static NSMutableDictionary<NSString *, NSNumber *> *known;
+    if (!known) known = [NSMutableDictionary dictionary];
+    NSString *cls = NSStringFromClass(cell.class);
+    NSNumber *is = known[cls];
+    if (!is) {
+        is = @([cls containsString:@"FeedAdsAttachmentCell"] || [cls containsString:@"FeedAdTransparencyDisclaimerCell"]);
+        known[cls] = is;
+    }
+    return is.boolValue;
+}
+// Collapse an ad's section. It goes through IGListKit's own update queue (a batch update), so it
+// waits for an update already running, such as the next page being added at the bottom; changing
+// the layout in the middle of that left the feed stuck on its loading row. The part of the ad above
+// the top of the visible area shrinks away, so the scroll position moves up by the same amount and
+// what's on screen stays put.
+static void TPCollapseAdSection(id sc, UICollectionView *cv, NSInteger section) {
+    NSInteger n = [cv numberOfItemsInSection:section];
+    // Rows of this ad already on screen (the header, the text) were made before the ad was known;
+    // clip them too, or their content stays drawn over the next post once the rows shrink.
+    for (NSInteger i = 0; i < n; i++) TPClipAdCell([cv cellForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:section]]);
+    id ctx = [sc respondsToSelector:@selector(collectionContext)] ? [sc performSelector:@selector(collectionContext)] : nil;
+    SEL batch = NSSelectorFromString(@"performBatchAnimated:updates:completion:");
+    if (!ctx || ![ctx respondsToSelector:batch]) { TPInvalidateSectionController(sc); return; }
+    __weak id weakSC = sc;
+    __weak UICollectionView *weakCV = cv;
+    __block CGFloat above = 0;
+    __block CGPoint before = CGPointZero;
+    void (^updates)(id) = ^(id batchContext) {
+        id s = weakSC;
+        UICollectionView *c = weakCV;
+        if (!s || !c) return;
+        // Measured now, when the update actually runs: the section may have moved meanwhile.
+        NSInteger sec = NSNotFound;
+        @try {
+            id adapter = [s respondsToSelector:@selector(collectionContext)] ? [s performSelector:@selector(collectionContext)] : nil;
+            SEL secSel = NSSelectorFromString(@"sectionForSectionController:");
+            if ([adapter respondsToSelector:secSel]) sec = ((NSInteger (*)(id, SEL, id))objc_msgSend)(adapter, secSel, s);
+        } @catch (__unused id e) {}
+        if (sec != NSNotFound && sec >= 0 && sec < c.numberOfSections) {
+            CGFloat top = c.contentOffset.y + c.adjustedContentInset.top;
+            NSInteger m = [c numberOfItemsInSection:sec];
+            for (NSInteger i = 0; i < m; i++) {
+                UICollectionViewLayoutAttributes *a = [c.collectionViewLayout layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:sec]];
+                if (a) above += MAX(0, MIN(CGRectGetMaxY(a.frame), top) - CGRectGetMinY(a.frame));
+            }
+            before = c.contentOffset;
+            NSIndexSet *all = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)m)];
+            SEL inv = NSSelectorFromString(@"invalidateLayoutInSectionController:atIndexes:");
+            if ([batchContext respondsToSelector:inv]) ((void (*)(id, SEL, id, id))objc_msgSend)(batchContext, inv, s, all);
+            else if ([batchContext respondsToSelector:@selector(reloadSectionController:)]) [batchContext performSelector:@selector(reloadSectionController:) withObject:s];
+        }
+    };
+    void (^done)(BOOL) = ^(BOOL finished) {
+        UICollectionView *c = weakCV;
+        if (!c || above <= 0) return;
+        if (fabs(c.contentOffset.y - before.y) < 0.5)
+            c.contentOffset = CGPointMake(before.x, MAX(-c.adjustedContentInset.top, before.y - above));
+    };
+    ((void (*)(id, SEL, BOOL, id, id))objc_msgSend)(ctx, batch, NO, updates, done);
+}
+
 %hook IGListAdapter
 - (CGSize)sizeForItemAtIndexPath:(NSIndexPath *)path {
     CGSize r = %orig;
     id sc = [self sectionControllerForSection:path.section];
+    if (TPSectionIsAd(sc)) return CGSizeMake(r.width, 0.01);
     if (TPSectionFiltered(sc)) {
         return CGSizeMake(r.width, path.item == 0 ? kTPHiddenLineH : 0.01);
     }
+    // A post's interest prompt row, once seen: no height, so hiding it leaves no gap (also for posts
+    // already in the feed when the setting is turned on).
+    if ([TPPrefs boolForKey:TPKeyHidePostFeedback]) {
+        NSIndexSet *ask = sc ? objc_getAssociatedObject(sc, kTPInterestRowsKey) : nil;
+        if ([ask containsIndex:(NSUInteger)path.item]) return CGSizeMake(r.width, 0.01);
+    }
     CGFloat extra = [TPAuthorInfo extraHeaderHeight];
-    if (extra > 0 && r.height > 0) {
-        NSIndexSet *rows = sc ? objc_getAssociatedObject(sc, kTPHeaderRowsKey) : nil;
-        if ([rows containsIndex:(NSUInteger)path.item]) {
-            r.height += extra;
+    if (extra > 0 && r.height > 0 && sc) {
+        NSMutableIndexSet *rows = objc_getAssociatedObject(sc, kTPHeaderRowsKey);
+        if (![rows containsIndex:(NSUInteger)path.item] && ![objc_getAssociatedObject(sc, kTPNoLineRowsKey) containsIndex:(NSUInteger)path.item]
+            && TPRowIsHeaderModel(sc, path.item) && !TPCollectionViewIsComposer(self.collectionView)) {
+            if (!rows) { rows = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPHeaderRowsKey, rows, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            [rows addIndex:(NSUInteger)path.item];
         }
+        if ([rows containsIndex:(NSUInteger)path.item]) r.height += extra;
     }
     return r;
 }
@@ -5024,16 +5458,86 @@ static void TPTrackPendingNewAccountSection(NSString *pk, id sc) {
     UICollectionViewCell *cell = %orig;
     id sc = [self sectionControllerForSection:path.section];
     if (!sc) return cell;
+    // An ad's rows have no height; keep their content from drawing outside it. Reused cells get
+    // their own setting back.
+    if (!TPSectionIsAd(sc) && [TPPrefs boolForKey:TPKeyBlockAds] && TPIsAdCell(cell)) {
+        objc_setAssociatedObject(sc, kTPAdSectionKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [TPPrefs recordBlockedAds:1];
+        TPDebug(TPL(@"Hid a sponsored post"));
+        TPCollapseAdSection(sc, cv, path.section);
+    }
+    if (TPSectionIsAd(sc)) {
+        TPClipAdCell(cell);
+        return cell;
+    }
+    NSNumber *clip = objc_getAssociatedObject(cell, kTPAdClipKey);
+    if (clip) {
+        cell.clipsToBounds = clip.boolValue;
+        objc_setAssociatedObject(cell, kTPAdClipKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 
     static Class headerCls;
     if (!headerCls) headerCls = objc_getClass("_TtC21BCNFeedItemHeaderCell21BCNFeedItemHeaderCell");
     BOOL isHeader = (headerCls && [cell isKindOfClass:headerCls]);
-    if (isHeader) {
+    TPLearnFirstRow(sc, path.item, isHeader);
+    // A row measured as a header in advance that turned out to be something else.
+    if (!isHeader) {
         NSMutableIndexSet *rows = objc_getAssociatedObject(sc, kTPHeaderRowsKey);
-        if (!rows) { rows = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPHeaderRowsKey, rows, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-        if (![rows containsIndex:(NSUInteger)path.item]) {
-            [rows addIndex:(NSUInteger)path.item];
-            if ([TPAuthorInfo extraHeaderHeight] > 0) TPInvalidateSectionController(sc);
+        if ([rows containsIndex:(NSUInteger)path.item]) {
+            [rows removeIndex:(NSUInteger)path.item];
+            NSMutableIndexSet *noLine = objc_getAssociatedObject(sc, kTPNoLineRowsKey);
+            if (!noLine) { noLine = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPNoLineRowsKey, noLine, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            [noLine addIndex:(NSUInteger)path.item];   // not predicted again for this section
+            CGFloat extra = [TPAuthorInfo extraHeaderHeight];
+            if (extra > 0) TPInvalidateSectionKeepingOffset(sc, cv, path, -extra);
+        }
+    }
+    // Note which row is the interest prompt (and forget a row that has become something else).
+    static Class askCls;
+    if (!askCls) askCls = objc_getClass("_TtC29BCNFeedItemSeeMoreSeeLessCell29BCNFeedItemSeeMoreSeeLessCell");
+    NSMutableIndexSet *ask = objc_getAssociatedObject(sc, kTPInterestRowsKey);
+    if (askCls && [cell isKindOfClass:askCls]) {
+        if (!ask) { ask = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPInterestRowsKey, ask, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        [ask addIndex:(NSUInteger)path.item];
+        // Re-measure once with the setting on, so the row collapses; and once more if it was
+        // turned off and on again.
+        BOOL hide = [TPPrefs boolForKey:TPKeyHidePostFeedback];
+        if (hide != [objc_getAssociatedObject(sc, kTPInterestCollapsedKey) boolValue]) {
+            objc_setAssociatedObject(sc, kTPInterestCollapsedKey, @(hide), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (hide) TPInvalidateSectionController(sc);
+        }
+    } else if ([ask containsIndex:(NSUInteger)path.item]) {
+        [ask removeIndex:(NSUInteger)path.item];
+    }
+    // The composer shows the same header cell for your own name (the post you're writing), without
+    // author info: no extra line there. Other people's posts in it (the one you reply to or quote)
+    // keep the line, like in the feed.
+    if (isHeader) {
+        BOOL addLine = YES;
+        if (TPCollectionViewIsComposer(cv)) {
+            NSMutableArray<UIView *> *hdrs = [NSMutableArray array];
+            TPCollectHeaders(cell, hdrs, 0);
+            NSString *pk = hdrs.count ? [TPAuthorInfo pkForHeader:hdrs.firstObject] : nil;
+            addLine = pk.length && ![TPAuthorInfo isOwnPk:pk];
+            for (UIView *h in hdrs) [TPAuthorInfo setHeader:h hasExtraLine:addLine];
+        }
+        NSMutableIndexSet *rows = objc_getAssociatedObject(sc, kTPHeaderRowsKey);
+        NSMutableIndexSet *noLine = objc_getAssociatedObject(sc, kTPNoLineRowsKey);
+        CGFloat extra = [TPAuthorInfo extraHeaderHeight];
+        if (addLine) {
+            [noLine removeIndex:(NSUInteger)path.item];
+            if (!rows) { rows = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPHeaderRowsKey, rows, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            if (![rows containsIndex:(NSUInteger)path.item]) {
+                [rows addIndex:(NSUInteger)path.item];
+                if (extra > 0) TPInvalidateSectionKeepingOffset(sc, cv, path, extra);
+            }
+        } else {
+            if (!noLine) { noLine = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPNoLineRowsKey, noLine, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+            [noLine addIndex:(NSUInteger)path.item];
+            if ([rows containsIndex:(NSUInteger)path.item]) {
+                [rows removeIndex:(NSUInteger)path.item];
+                if (extra > 0) TPInvalidateSectionKeepingOffset(sc, cv, path, -extra);
+            }
         }
     }
 
@@ -6079,12 +6583,13 @@ static UIView *TPHeaderMoreButton(UIView *header) {
         // Before Threads opens any cached files.
         [TPSettingsViewController runPendingCacheClear];
         TPSideloadFixInstall();
-        for (NSString *old in @[@"tp_last_logout", @"tp_logout_history", @"tp_logout_keychain", @"tp_swipe_lock_speed", @"tp_video_gestures", @"tp_parallel_download", @"tp_hide_reposts", @"tp_name_country", @"tp_new_settings_ui", @"tp_new_badges_1_32", @"tp_new_seen_1_32"])
+        for (NSString *old in @[@"tp_last_logout", @"tp_logout_history", @"tp_logout_keychain", @"tp_swipe_lock_speed", @"tp_video_gestures", @"tp_parallel_download", @"tp_hide_reposts", @"tp_name_country", @"tp_new_settings_ui", @"tp_new_badges_1_32", @"tp_new_seen_1_32", @"tp_new_badges_1_33", @"tp_new_seen_1_33", @"tp_disable_hdr"])
             [[TPPrefs defaults] removeObjectForKey:old];
         // Post Time Format used to be 4 fixed options; it is now made of parts.
         [TPPrefs migrateExactTime];
         %init(Ads);
         %init(Tracking);
+        TPWatchPasteboard();
         %init(Download);
         %init(Images);
         %init(VideoSettings);

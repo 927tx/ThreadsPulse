@@ -45,6 +45,7 @@
 /* - Prompts */
 "Blocked an ad request" = "Blocked an ad request";
 "Dropped sponsored items" = "Dropped sponsored items";
+"Hid a sponsored post" = "Hid a sponsored post";
 "Blocked ad insertion" = "Blocked ad insertion";
 "Cleaned tracking from copied link" = "Cleaned tracking from copied link";
 "Screenshot detection blocked" = "Screenshot detection blocked";
@@ -57,6 +58,8 @@
 "Video Downloads" = "Video Downloads";
 "Photo Downloads" = "Photo Downloads";
 "Download Button" = "Download Button";
+"Only on Post Pages" = "Only on Post Pages";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "Hides the download button in feeds and on profiles; it appears after you open a post";
 "Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "Tap to download all photos and videos; long-press to download only photos or only videos";
 "Save to \"Threads\" Album" = "Save to \"Threads\" Album";
 "Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "Downloads are also added to the \"Threads\" album. \"Full Access\" to Photos is required the first time";
@@ -296,6 +299,8 @@
 "Post Time Format" = "Post Time Format";
 "Keep Tab Bar Visible" = "Keep Tab Bar Visible";
 "Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "The bottom tab bar won't hide while scrolling";
+"Skip Launch Animation" = "Skip Launch Animation";
+"Hide the Threads logo animation when the app opens" = "Hide the Threads logo animation when the app opens";
 "Copy Profile Info" = "Copy Profile Info";
 "On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "On a profile, long-press the name, username, bio or profile picture to copy its details";
 "Long-Press Home Tab for Settings" = "Long-Press Home Tab for Settings";
@@ -392,11 +397,8 @@
 "What's New" = "What's New";
 "See what's new in this version" = "See what's new in this version";
 "What's New in ThreadsPulse %@" = "What's New in ThreadsPulse %@";
-"Build your own post time from relative time, weekday, date and time, in any order" = "Build your own post time from relative time, weekday, date and time, in any order";
-"See each kind of cache with its size and choose what to clear" = "See each kind of cache with its size and choose what to clear";
-"Today's Numbers" = "Today's Numbers";
-"The card at the top of the settings shows today's blocked ads and hidden posts" = "The card at the top of the settings shows today's blocked ads and hidden posts";
-"Ads between the replies of a thread are blocked too" = "Ads between the replies of a thread are blocked too";
+"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them";
+"Sponsored posts mixed into the feed itself are hidden too" = "Sponsored posts mixed into the feed itself are hidden too";
 "Updated to the latest version" = "Updated to the latest version";
 "Get Started" = "Get Started";
 
@@ -573,6 +575,14 @@
 "Tap: playing music" = "Tap: playing music";
 "Disable Music Autoplay" = "Disable Music Autoplay";
 "Music added to posts won't play by itself; tap the music to play it" = "Music added to posts won't play by itself; tap the music to play it";
+"Show Video Time" = "Show Video Time";
+"Shows the current time and length above the progress bar of a video" = "Shows the current time and length above the progress bar of a video";
+"Time Style" = "Time Style";
+"Left" = "Left";
+"Right" = "Right";
+"Remaining" = "Remaining";
+"Split" = "Split";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "Left / Right: 0:12 / 1:30 on that side\nRemaining: -1:18 on the right\nSplit: 0:12 on the left, 1:30 on the right";
 "Music autoplay blocked" = "Music autoplay blocked";
 "Save Cover Photo" = "Save Cover Photo";
 "Cover Photo" = "Cover Photo";

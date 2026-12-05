@@ -30,6 +30,7 @@ extern void (^TPAuthorOpenProfile)(NSString *username);    // set by the tweak: 
 + (NSUInteger)cachedCount;
 + (NSArray<NSDictionary *> *)allEntries;          // cached authors: pk, location / hidden, joined, number, u, n
 + (NSString *)flagForCountry:(NSString *)name;
++ (NSString *)countryCodeForName:(NSString *)name;   // "Việt Nam" / "Vietnam" / "越南" -> @"VN", or nil
 + (NSUInteger)sessionRequestCount;
 + (NSString *)diagnostics;
 
@@ -43,4 +44,8 @@ extern void (^TPAuthorOpenProfile)(NSString *username);    // set by the tweak: 
 + (NSString *)pkForHeader:(UIView *)contentView;
 + (BOOL)isNewAccountForPk:(NSString *)pk;
 + (CGFloat)extraHeaderHeight;                     // added under the name in "own line" mode, else 0
+// Composer (new post, reply, quote): whether a header's row was given the extra line, and whether a
+// pk is the logged-in account.
++ (void)setHeader:(UIView *)contentView hasExtraLine:(BOOL)extra;
++ (BOOL)isOwnPk:(NSString *)pk;
 @end

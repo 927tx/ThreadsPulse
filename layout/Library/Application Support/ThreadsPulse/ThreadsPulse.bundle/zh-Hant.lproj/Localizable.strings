@@ -45,6 +45,7 @@
 /* - 操作提示 */
 "Blocked an ad request" = "擋下廣告請求";
 "Dropped sponsored items" = "丟棄贊助項目";
+"Hid a sponsored post" = "已隱藏一則贊助串文";
 "Blocked ad insertion" = "擋下廣告插入";
 "Cleaned tracking from copied link" = "已清除複製連結的追蹤碼";
 "Screenshot detection blocked" = "已擋下截圖偵測";
@@ -57,6 +58,8 @@
 "Video Downloads" = "影片";
 "Photo Downloads" = "圖片";
 "Download Button" = "下載按鈕";
+"Only on Post Pages" = "僅在串文頁面顯示";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "主頁和個人檔案不顯示下載按鈕，點進串文後才會出現";
 "Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "點選下載全部圖片與影片，長按可選擇僅下載圖片或影片";
 "Save to \"Threads\" Album" = "儲存至「Threads」相簿";
 "Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "下載項目將同步加入「Threads」相簿，首次使用需授予照片「完整取用權限」";
@@ -296,6 +299,8 @@
 "Post Time Format" = "串文時間格式";
 "Keep Tab Bar Visible" = "固定底部標籤列";
 "Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "滑動時底部標籤列不會自動隱藏";
+"Skip Launch Animation" = "略過開啟動畫";
+"Hide the Threads logo animation when the app opens" = "開啟 App 時不顯示 Threads 標誌動畫";
 "Copy Profile Info" = "複製個人檔案資訊";
 "On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "在個人檔案長按姓名、用戶名稱、個人簡介或大頭貼，即可複製相關資訊";
 "Long-Press Home Tab for Settings" = "長按首頁標籤開啟設定";
@@ -392,11 +397,8 @@
 "What's New" = "新功能介紹";
 "See what's new in this version" = "查看這個版本的新功能";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ 新功能";
-"Build your own post time from relative time, weekday, date and time, in any order" = "用相對時間、星期、日期與時間自由組合串文時間，順序也能調整";
-"See each kind of cache with its size and choose what to clear" = "依類型顯示快取大小，自行選擇要清除哪些";
-"Today's Numbers" = "今日統計";
-"The card at the top of the settings shows today's blocked ads and hidden posts" = "設定最上方的資訊卡會顯示今天擋下的廣告與隱藏的串文";
-"Ads between the replies of a thread are blocked too" = "串文回覆之間的廣告也會擋掉";
+"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "「複製連結」產生的 threads.com/share/ 短網址會換成一般串文連結，不再帶有分享者資訊";
+"Sponsored posts mixed into the feed itself are hidden too" = "混在動態中的贊助串文也會被隱藏";
 "Updated to the latest version" = "已更新到最新版本";
 "Get Started" = "開始使用";
 
@@ -573,6 +575,14 @@
 "Tap: playing music" = "點擊：播放音樂";
 "Disable Music Autoplay" = "停用音樂自動播放";
 "Music added to posts won't play by itself; tap the music to play it" = "串文附加的音樂不會自動播放，點選音樂才會播放";
+"Show Video Time" = "顯示影片時間";
+"Shows the current time and length above the progress bar of a video" = "在影片進度列上方顯示目前時間與總長度";
+"Time Style" = "時間樣式";
+"Left" = "左";
+"Right" = "右";
+"Remaining" = "剩餘";
+"Split" = "兩側";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "左、右：在該側顯示 0:12 / 1:30\n剩餘：在右側顯示 -1:18\n兩側：左邊 0:12、右邊 1:30";
 "Music autoplay blocked" = "已阻擋音樂自動播放";
 "Save Cover Photo" = "儲存背景圖";
 "Cover Photo" = "背景圖";

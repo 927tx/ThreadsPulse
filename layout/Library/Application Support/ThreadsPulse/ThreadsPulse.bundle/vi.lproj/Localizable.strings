@@ -45,6 +45,7 @@
 /* - Thông báo */
 "Blocked an ad request" = "Đã chặn một yêu cầu quảng cáo";
 "Dropped sponsored items" = "Đã loại bỏ mục được tài trợ";
+"Hid a sponsored post" = "Đã ẩn một bài viết được tài trợ";
 "Blocked ad insertion" = "Đã chặn chèn quảng cáo";
 "Cleaned tracking from copied link" = "Đã xóa mã theo dõi khỏi liên kết đã sao chép";
 "Screenshot detection blocked" = "Đã chặn phát hiện chụp màn hình";
@@ -57,6 +58,8 @@
 "Video Downloads" = "Video";
 "Photo Downloads" = "Ảnh";
 "Download Button" = "Nút tải xuống";
+"Only on Post Pages" = "Chỉ hiện trong trang bài viết";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "Ẩn nút tải xuống ở bảng tin và trang cá nhân; nút chỉ hiện khi mở một bài viết";
 "Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "Chạm để tải tất cả ảnh và video, nhấn giữ để chọn chỉ tải ảnh hoặc chỉ tải video";
 "Save to \"Threads\" Album" = "Lưu vào album “Threads”";
 "Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "Các mục đã tải sẽ được thêm vào album “Threads”, lần đầu cần cấp quyền truy cập Ảnh “đầy đủ”";
@@ -296,6 +299,8 @@
 "Post Time Format" = "Định dạng thời gian bài viết";
 "Keep Tab Bar Visible" = "Cố định thanh tab phía dưới";
 "Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "Khi cuộn, thanh tab phía dưới sẽ không tự ẩn";
+"Skip Launch Animation" = "Bỏ qua hoạt ảnh khởi động";
+"Hide the Threads logo animation when the app opens" = "Ẩn hoạt ảnh logo Threads khi mở ứng dụng";
 "Copy Profile Info" = "Sao chép thông tin trang cá nhân";
 "On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "Trên trang cá nhân, nhấn giữ tên, tên người dùng, tiểu sử hoặc ảnh đại diện để sao chép thông tin liên quan";
 "Long-Press Home Tab for Settings" = "Nhấn giữ tab Trang chủ để mở cài đặt";
@@ -392,11 +397,8 @@
 "What's New" = "Tính năng mới";
 "See what's new in this version" = "Xem tính năng mới của phiên bản này";
 "What's New in ThreadsPulse %@" = "Tính năng mới của ThreadsPulse %@";
-"Build your own post time from relative time, weekday, date and time, in any order" = "Tự kết hợp thời gian bài viết từ thời gian tương đối, thứ, ngày và giờ theo thứ tự tùy ý";
-"See each kind of cache with its size and choose what to clear" = "Xem từng loại bộ nhớ đệm kèm dung lượng và chọn mục cần xóa";
-"Today's Numbers" = "Thống kê hôm nay";
-"The card at the top of the settings shows today's blocked ads and hidden posts" = "Thẻ ở đầu cài đặt hiển thị số quảng cáo đã chặn và bài viết đã ẩn hôm nay";
-"Ads between the replies of a thread are blocked too" = "Quảng cáo xen giữa các câu trả lời trong chuỗi cũng bị chặn";
+"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "Liên kết rút gọn threads.com/share/… từ \"Sao chép liên kết\" được đổi thành liên kết bài viết thông thường, không còn cho biết ai đã chia sẻ";
+"Sponsored posts mixed into the feed itself are hidden too" = "Bài viết được tài trợ chen vào bảng tin cũng bị ẩn";
 "Updated to the latest version" = "Đã cập nhật lên phiên bản mới nhất";
 "Get Started" = "Bắt đầu";
 
@@ -573,6 +575,14 @@
 "Tap: playing music" = "Chạm: đang phát nhạc";
 "Disable Music Autoplay" = "Tắt tự động phát nhạc";
 "Music added to posts won't play by itself; tap the music to play it" = "Nhạc đính kèm bài viết sẽ không tự phát, chạm vào nhạc để phát";
+"Show Video Time" = "Hiện thời gian video";
+"Shows the current time and length above the progress bar of a video" = "Hiện thời gian hiện tại và độ dài phía trên thanh tiến trình của video";
+"Time Style" = "Kiểu hiển thị";
+"Left" = "Trái";
+"Right" = "Phải";
+"Remaining" = "Còn lại";
+"Split" = "Hai bên";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "Trái, Phải: hiện 0:12 / 1:30 ở bên đó\nCòn lại: hiện -1:18 ở bên phải\nHai bên: 0:12 bên trái, 1:30 bên phải";
 "Music autoplay blocked" = "Đã chặn tự động phát nhạc";
 "Save Cover Photo" = "Lưu ảnh bìa";
 "Cover Photo" = "Ảnh bìa";

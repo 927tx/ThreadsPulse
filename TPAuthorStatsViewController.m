@@ -92,8 +92,9 @@ static NSString *const kHiddenGroup = @"␟hidden";
 #pragma mark - Countries
 
 @implementation TPAuthorStatsViewController {
-    NSArray<NSString *> *_groups;                         // country names, hidden group last
+    NSArray<NSString *> *_groups;                         // "cc:VN" or an unrecognised name, hidden group last
     NSDictionary<NSString *, NSArray *> *_byGroup;
+    NSDictionary<NSString *, NSString *> *_names;         // group -> name shown
     NSUInteger _total, _maxCount;
 }
 
@@ -111,14 +112,30 @@ static NSString *const kHiddenGroup = @"␟hidden";
 
 - (void)reload {
     NSMutableDictionary<NSString *, NSMutableArray *> *g = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, NSMutableDictionary *> *names = [NSMutableDictionary dictionary];
     NSArray *entries = [TPAuthorInfo allEntries];
     for (NSDictionary *e in entries) {
         // Authors without a country (hidden, or Threads gave none) go under "Not shared", so the total
         // matches the authors counted in Read Status & Cache.
-        NSString *key = [e[@"location"] length] ? e[@"location"] : kHiddenGroup;
+        // The same country can be cached under several names (Threads writes it in whatever language
+        // the app was in when the author was read: "Việt Nam", "Vietnam", "越南"), so group by country
+        // code and fall back to the name only when it isn't recognised.
+        NSString *loc = e[@"location"];
+        NSString *key = kHiddenGroup;
+        if (loc.length) {
+            NSString *cc = [TPAuthorInfo countryCodeForName:loc];
+            key = cc ? [@"cc:" stringByAppendingString:cc] : loc;
+            NSMutableDictionary<NSString *, NSNumber *> *n = names[key] ?: (names[key] = [NSMutableDictionary dictionary]);
+            n[loc] = @(n[loc].integerValue + 1);
+        }
         if (!g[key]) g[key] = [NSMutableArray array];
         [g[key] addObject:e];
     }
+    // Each group is shown under the spelling most of its authors have.
+    NSMutableDictionary<NSString *, NSString *> *display = [NSMutableDictionary dictionary];
+    [names enumerateKeysAndObjectsUsingBlock:^(NSString *key, NSDictionary<NSString *, NSNumber *> *n, BOOL *stop) {
+        display[key] = [[n keysSortedByValueUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) { return [b compare:a]; }] firstObject];
+    }];
     for (NSMutableArray *list in g.allValues) {
         [list sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
             return [(a[@"u"] ?: a[@"pk"]) caseInsensitiveCompare:(b[@"u"] ?: b[@"pk"])];
@@ -128,11 +145,12 @@ static NSString *const kHiddenGroup = @"␟hidden";
     [countries sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
         NSUInteger ca = g[a].count, cb = g[b].count;
         if (ca != cb) return ca > cb ? NSOrderedAscending : NSOrderedDescending;
-        return [a localizedCompare:b];
+        return [display[a] localizedCompare:display[b]];
     }];
     if (g[kHiddenGroup]) [countries addObject:kHiddenGroup];
     _groups = countries;
     _byGroup = g;
+    _names = display;
     _total = 0; _maxCount = 1;
     for (NSString *k in g) { _total += g[k].count; _maxCount = MAX(_maxCount, g[k].count); }
     [self.tableView reloadData];
@@ -164,8 +182,9 @@ static NSString *const kHiddenGroup = @"␟hidden";
     NSString *key = _groups[ip.row];
     NSUInteger n = _byGroup[key].count;
     BOOL hidden = [key isEqualToString:kHiddenGroup];
-    NSString *flag = hidden ? @"🌐" : ([TPAuthorInfo flagForCountry:key] ?: @"📍");
-    c.nameLabel.text = [NSString stringWithFormat:@"%@  %@", flag, hidden ? TPL(@"Not shared") : key];
+    NSString *name = hidden ? TPL(@"Not shared") : (_names[key] ?: key);
+    NSString *flag = hidden ? @"🌐" : ([TPAuthorInfo flagForCountry:name] ?: @"📍");
+    c.nameLabel.text = [NSString stringWithFormat:@"%@  %@", flag, name];
     c.nameLabel.textColor = hidden ? UIColor.secondaryLabelColor : UIColor.labelColor;
     c.countLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)n];
     c.bar.backgroundColor = hidden ? UIColor.systemGrayColor : [TPUI accent];
@@ -181,7 +200,7 @@ static NSString *const kHiddenGroup = @"␟hidden";
     NSString *key = _groups[ip.row];
     TPAuthorListViewController *list = [[TPAuthorListViewController alloc] initWithStyle:UITableViewStyleInsetGrouped];
     list.entries = _byGroup[key];
-    list.title = [key isEqualToString:kHiddenGroup] ? TPL(@"Not shared") : key;
+    list.title = [key isEqualToString:kHiddenGroup] ? TPL(@"Not shared") : (_names[key] ?: key);
     [self.navigationController pushViewController:list animated:YES];
 }
 @end

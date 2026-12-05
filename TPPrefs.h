@@ -11,6 +11,7 @@ extern NSString *const TPKeyVideoFormat;    // 0 keep HDR, 1 compatible (H.264 S
 extern NSString *const TPKeySaveToAlbum;
 extern NSString *const TPKeyKeepDownloadCopies;
 extern NSString *const TPKeyThreadDownloadBtn;
+extern NSString *const TPKeyDownloadPostOnly;
 extern NSString *const TPKeyHideInCaptures;
 extern NSString *const TPKeyAuthorInfo;
 extern NSString *const TPKeyAuthorLocation;
@@ -44,6 +45,9 @@ extern NSString *const TPKeyLanguage;   // 0 follow system · 1 English · 2 繁
 extern NSString *const TPKeySideloadFix;
 extern NSString *const TPKeyCopyProfile;
 extern NSString *const TPKeyPinTabBar;
+extern NSString *const TPKeySkipLaunchAnimation;
+extern NSString *const TPKeyShowVideoTime;
+extern NSString *const TPKeyVideoTimeStyle;  // 0 left "0:12 / 1:30", 1 right, 2 remaining (right), 3 split
 extern NSString *const TPKeyKeepFeed;
 extern NSString *const TPKeyNoPullRefresh;
 extern NSString *const TPKeyMuteRefreshSound;

@@ -1060,6 +1060,9 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                @{ @"type": @"switch", @"group": @"Download Options", @"key": TPKeyShowDownloadBtn, @"title": @"Download Button",
                   @"detail": @"Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos.",
                   @"icon": @"arrow.down" },
+               @{ @"type": @"switch", @"group": @"Download Options", @"key": TPKeyDownloadPostOnly, @"title": @"Only on Post Pages",
+                  @"detail": @"Hides the download button in feeds and on profiles; it appears after you open a post",
+                  @"icon": @"doc.text.magnifyingglass", @"showIf": @[TPKeyShowDownloadBtn, @1] },
                @{ @"type": @"switch", @"group": @"Download Options", @"key": TPKeyThreadDownloadBtn, @"title": @"Thread Download Button",
                   @"detail": @"Adds a button to the top-right of a thread page. Tap it to collect every photo and video in the thread, replies included, and download them. Progress shows under the top bar; tap the button or the progress label while working to stop or cancel. Long-press the button to open the download manager.",
                   @"icon": @"square.and.arrow.down.on.square", @"showIf": @[TPKeyShowDownloadBtn, @1] },
@@ -1111,6 +1114,13 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                @{ @"type": @"switch", @"key": TPKeyNoMusicAutoplay, @"title": @"Disable Music Autoplay",
                   @"detail": @"Music added to posts won't play by itself; tap the music to play it",
                   @"icon": @"speaker.slash" },
+               @{ @"type": @"switch", @"key": TPKeyShowVideoTime, @"title": @"Show Video Time",
+                  @"detail": @"Shows the current time and length above the progress bar of a video",
+                  @"icon": @"timer" },
+               @{ @"type": @"segment", @"key": TPKeyVideoTimeStyle, @"title": @"Time Style", @"detail": @"",
+                  @"icon": @"textformat.123",
+                  @"segments": @[@"Left", @"Right", @"Remaining", @"Split"], @"showIf": @[TPKeyShowVideoTime, @1],
+                  @"note": @"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" },
                @{ @"type": @"segment", @"key": TPKeyPlaySpeed, @"title": @"Default Playback Speed", @"detail": @"",
                   @"icon": @"speedometer",
                   @"segments": @[@"1x", @"1.25x", @"1.5x", @"2x"] },
@@ -1248,6 +1258,9 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                @{ @"type": @"switch", @"key": TPKeyPinTabBar, @"title": @"Keep Tab Bar Visible",
                   @"detail": @"Scrolling won't hide the tab bar at the bottom; it always stays on screen",
                   @"icon": @"dock.rectangle" },
+               @{ @"type": @"switch", @"key": TPKeySkipLaunchAnimation, @"title": @"Skip Launch Animation",
+                  @"detail": @"Hide the Threads logo animation when the app opens",
+                  @"icon": @"sparkles" },
                @{ @"type": @"switch", @"key": TPKeyCopyProfile, @"title": @"Copy Profile Info",
                   @"detail": @"On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio",
                   @"icon": @"doc.on.doc" },
@@ -1833,14 +1846,15 @@ static NSArray<NSArray<NSString *> *> *TPAboutRows(void) {
 // pill after each new option's name, until that page has been opened and left. Only after an
 // update (the What's New check sets the flag): on a new install everything is new.
 static NSDictionary<NSString *, NSArray<NSString *> *> *TPNewInThisRelease(void) {
-    return @{ @"Ads & Privacy": @[TPKeyBlockAds],
-              @"Interface & Interactions": @[@"timeFormat"],
-              @"Advanced": @[@"clearCache"] };
+    return @{ @"Ads & Privacy": @[TPKeyBlockAds, TPKeyStripTracking],
+              @"Media Download": @[TPKeyDownloadPostOnly],
+              @"Player": @[TPKeyShowVideoTime],
+              @"Interface & Interactions": @[TPKeySkipLaunchAnimation] };
 }
-static NSString *const kTPNewSeenKey = @"tp_new_seen_1_33";
+static NSString *const kTPNewSeenKey = @"tp_new_seen_1_34";
 static BOOL TPPageHasNew(NSString *header) {
     NSUserDefaults *d = [TPPrefs defaults];
-    if (![d boolForKey:@"tp_new_badges_1_33"] || !TPNewInThisRelease()[header]) return NO;
+    if (![d boolForKey:@"tp_new_badges_1_34"] || !TPNewInThisRelease()[header]) return NO;
     return ![[d arrayForKey:kTPNewSeenKey] containsObject:header];
 }
 static BOOL TPRowIsNew(NSString *header, NSDictionary *row) {
