@@ -5307,19 +5307,25 @@ static BOOL TPCollectionViewIsComposer(UIView *cv) {
 // first row of a section controller class has been a header 3 times and never anything else, the
 // first row of a new one of that class is measured as a header straight away.
 // Keyed by the class itself (compared by address): these are asked for every row measured, and
-// making the class's name each time was a needless allocation.
-static NSMutableDictionary<id, NSNumber *> *gTPFirstRowHeaderCount;   // class -> count, -1 = not always
+// making the class's name each time was a needless allocation. A map table that only compares the
+// pointer is used rather than a dictionary: a dictionary copies its keys, and a class written purely
+// in Swift (as some of Threads' view models are since 458) can't be copied, which crashed the app.
+static NSMapTable *TPClassMap(void) {
+    return [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsOpaqueMemory | NSPointerFunctionsOpaquePersonality
+                                 valueOptions:NSPointerFunctionsStrongMemory];
+}
+static NSMapTable *gTPFirstRowHeaderCount;   // class -> count, -1 = not always
 static void TPLearnFirstRow(id sc, NSInteger item, BOOL isHeader) {
     if (item != 0 || !sc) return;
-    if (!gTPFirstRowHeaderCount) gTPFirstRowHeaderCount = [NSMutableDictionary dictionary];
-    id cls = (id)[sc class];
-    NSInteger n = gTPFirstRowHeaderCount[cls].integerValue;
+    if (!gTPFirstRowHeaderCount) gTPFirstRowHeaderCount = TPClassMap();
+    Class cls = [sc class];
+    NSInteger n = [[gTPFirstRowHeaderCount objectForKey:cls] integerValue];
     if (n < 0) return;
-    gTPFirstRowHeaderCount[cls] = @(isHeader ? MIN(n + 1, 1000) : -1);
+    [gTPFirstRowHeaderCount setObject:@(isHeader ? MIN(n + 1, 1000) : -1) forKey:cls];
 }
 static BOOL TPFirstRowIsHeaderByClass(id sc, NSInteger item) {
     if (item != 0 || !sc) return NO;
-    return gTPFirstRowHeaderCount[(id)[sc class]].integerValue >= 3;
+    return [[gTPFirstRowHeaderCount objectForKey:[sc class]] integerValue] >= 3;
 }
 
 static BOOL TPRowIsHeaderModel(id sc, NSInteger item) {
@@ -5329,11 +5335,11 @@ static BOOL TPRowIsHeaderModel(id sc, NSInteger item) {
     if (![sc respondsToSelector:vmSel]) return NO;
     NSArray *vms = ((id (*)(id, SEL))objc_msgSend)(sc, vmSel);
     if (![vms isKindOfClass:[NSArray class]] || item < 0 || (NSUInteger)item >= vms.count) return NO;
-    static NSMutableDictionary<id, NSNumber *> *known;
-    if (!known) known = [NSMutableDictionary dictionary];
-    id cls = (id)[vms[item] class];
-    NSNumber *is = known[cls];
-    if (!is) { is = @([NSStringFromClass(cls) containsString:@"FeedItemHeaderCellViewModel"]); known[cls] = is; }
+    static NSMapTable *known;
+    if (!known) known = TPClassMap();
+    Class cls = [vms[item] class];
+    NSNumber *is = [known objectForKey:cls];
+    if (!is) { is = @([NSStringFromClass(cls) containsString:@"FeedItemHeaderCellViewModel"]); [known setObject:is forKey:cls]; }
     return is.boolValue;
 }
 
