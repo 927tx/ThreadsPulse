@@ -5520,7 +5520,7 @@ static void TPCollapseAdSection(id sc, UICollectionView *cv, NSInteger section) 
     if (extra > 0 && r.height > 0 && sc) {
         NSMutableIndexSet *rows = objc_getAssociatedObject(sc, kTPHeaderRowsKey);
         if (![rows containsIndex:(NSUInteger)path.item] && ![objc_getAssociatedObject(sc, kTPNoLineRowsKey) containsIndex:(NSUInteger)path.item]
-            && TPRowIsHeaderModel(sc, path.item) && !TPCollectionViewIsComposer(self.collectionView)) {
+            && !TPCollectionViewIsComposer(self.collectionView) && TPRowIsHeaderModel(sc, path.item)) {
             if (!rows) { rows = [NSMutableIndexSet indexSet]; objc_setAssociatedObject(sc, kTPHeaderRowsKey, rows, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
             [rows addIndex:(NSUInteger)path.item];
         }
