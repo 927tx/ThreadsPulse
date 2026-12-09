@@ -6,7 +6,7 @@
 
 static NSString *const kTPWelcomeShownKey = @"tp_welcome_shown";
 static NSString *const kTPWhatsNewKey     = @"tp_whats_new_seen";
-static NSString *const kTPWhatsNewVersion = @"1.34";   // bump with each release that has a What's New
+static NSString *const kTPWhatsNewVersion = @"1.35";   // bump with each release that has a What's New
 
 @interface TPWelcomeViewController ()
 @property (nonatomic) BOOL whatsNew;
@@ -26,11 +26,11 @@ static NSString *const kTPWhatsNewVersion = @"1.34";   // bump with each release
 // Retries a few times if another view controller is being presented at launch.
 + (void)presentIfNeeded {
     NSUserDefaults *d = [TPPrefs defaults];
-    // Updated from a version before 1.34 (the welcome was already seen on an earlier install):
+    // Updated from a version before 1.35 (the welcome was already seen on an earlier install):
     // mark this release's new settings in the settings until they've been seen. Not on a new
     // install, where everything is new. Decided once, on the first launch of this version.
-    if (![d objectForKey:@"tp_new_badges_1_34"])
-        [d setBool:[TPPrefs boolForKey:kTPWelcomeShownKey] forKey:@"tp_new_badges_1_34"];
+    if (![d objectForKey:@"tp_new_badges_1_35"])
+        [d setBool:[TPPrefs boolForKey:kTPWelcomeShownKey] forKey:@"tp_new_badges_1_35"];
     BOOL whatsNew = NO;
     if ([TPPrefs boolForKey:kTPWelcomeShownKey]) {
         if ([[d stringForKey:kTPWhatsNewKey] isEqualToString:kTPWhatsNewVersion]) return;
@@ -96,16 +96,14 @@ static NSString *const kTPWhatsNewVersion = @"1.34";   // bump with each release
     [stack setCustomSpacing:28 afterView:hero];
 
     if (self.whatsNew) {
-        [stack addArrangedSubview:[self cardWithSymbol:@"timer" title:TPL(@"Show Video Time")
-            detail:TPL(@"Shows the current time and length above the progress bar of a video") accessory:nil]];
-        [stack addArrangedSubview:[self cardWithSymbol:@"arrow.down.circle" title:TPL(@"Download Button")
-            detail:TPL(@"Hides the download button in feeds and on profiles; it appears after you open a post") accessory:nil]];
-        [stack addArrangedSubview:[self cardWithSymbol:@"bolt" title:TPL(@"Skip Launch Animation")
-            detail:TPL(@"Hide the Threads logo animation when the app opens") accessory:nil]];
-        [stack addArrangedSubview:[self cardWithSymbol:@"scissors" title:TPL(@"Remove URL Tracking")
-            detail:TPL(@"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them") accessory:nil]];
-        [stack addArrangedSubview:[self cardWithSymbol:@"shield" title:TPL(@"Block Ads")
-            detail:TPL(@"Sponsored posts mixed into the feed itself are hidden too") accessory:nil]];
+        [stack addArrangedSubview:[self cardWithSymbol:@"textformat" title:TPL(@"Font")
+            detail:TPL(@"Use an iOS font or import your own for text in Threads, and change the text size") accessory:nil]];
+        [stack addArrangedSubview:[self cardWithSymbol:@"person.text.rectangle" title:TPL(@"Author Info")
+            detail:TPL(@"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off") accessory:nil]];
+        [stack addArrangedSubview:[self cardWithSymbol:@"globe" title:TPL(@"Language")
+            detail:TPL(@"Now also in Russian and Arabic") accessory:nil]];
+        [stack addArrangedSubview:[self cardWithSymbol:@"ladybug" title:TPL(@"Debug Log")
+            detail:TPL(@"Debug Hints are also saved to a file in About, ready to share when you report a problem") accessory:nil]];
     } else {
     UILabel *heading = [UILabel new];
     heading.text = TPL(@"How to Open Settings");

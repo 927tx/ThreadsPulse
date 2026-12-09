@@ -18,6 +18,7 @@ extern NSString *const TPKeyAuthorLocation;
 extern NSString *const TPKeyAuthorJoined;
 extern NSString *const TPKeyAuthorNewBadge;
 extern NSString *const TPKeyAuthorOwnLine;
+extern NSString *const TPKeyAuthorOutline;   // outline capsule around Author Info (on by default; off: plain text after "·")
 extern NSString *const TPKeyAuthorJoinNumber;
 extern NSString *const TPKeyAuthorDefaultName;
 extern NSString *const TPKeyClipboardLinks;
@@ -41,7 +42,7 @@ extern NSString *const TPKeySeenOnReply;
 extern NSString *const TPKeyHomeLongPress;
 extern NSString *const TPKeyAutoUpdateCheck;
 extern NSString *const TPKeyTheme;
-extern NSString *const TPKeyLanguage;   // 0 follow system · 1 English · 2 繁體中文 · 3 简体中文 · 4 日本語 · 5 한국어
+extern NSString *const TPKeyLanguage;   // 0 follow system · 1 English · 2 繁體中文 · 3 简体中文 · 4 日本語 · 5 한국어 · 6 Tiếng Việt · 7 Русский · 8 العربية
 extern NSString *const TPKeySideloadFix;
 extern NSString *const TPKeyCopyProfile;
 extern NSString *const TPKeyPinTabBar;
@@ -75,6 +76,9 @@ extern NSString *const TPKeyTimeSeparator;   // 0 " · ", 1 " - ", 2 " | ", 3 sp
 extern NSString *const TPKeyTimeYear;        // 0 never, 1 only for earlier years, 2 always
 extern NSString *const TPKeyTimeSeconds;
 extern NSString *const TPKeyTimeWeekdayFull;   // "星期六" instead of "週六"
+extern NSString *const TPKeyFontScale;       // text size in percent, 80–130 (applies after relaunch)
+extern NSString *const TPKeyFontEntry;       // imported font entry id, "" = an iOS family or the system font
+extern NSString *const TPKeyFontFamily;      // custom font family name, "" = system font (applies after relaunch)
 
 // Posted after setBool:/setInteger:, with userInfo @{ @"key": key }.
 extern NSString *const TPPrefsDidChangeNotification;

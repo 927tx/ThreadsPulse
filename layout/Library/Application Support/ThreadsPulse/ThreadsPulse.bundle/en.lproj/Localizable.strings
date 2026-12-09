@@ -192,12 +192,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "On: on its own line under the name, shown in full\nOff: next to the name, shortened or hidden if space is tight";
 "Read Status & Cache" = "Read Status & Cache";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "See the cache size and reading status, or clear the cache";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll.";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll.";
 
 /* - Prompts */
 "Not shared" = "Not shared";
 "%lu authors · %lu countries or regions" = "%lu authors · %lu countries or regions";
-"Counts the authors currently cached (kept for up to 21 days)." = "Counts the authors currently cached (kept for up to 21 days).";
+"Counts the authors currently cached (kept for up to 60 days)." = "Counts the authors currently cached (kept for up to 60 days).";
 "No author info yet. Browse the feed and it will appear here." = "No author info yet. Browse the feed and it will appear here.";
 "Tap an author to open their profile." = "Tap an author to open their profile.";
 "User ID" = "User ID";
@@ -333,7 +333,7 @@
 /* - Settings */
 "Advanced" = "Advanced";
 "Debug Hints" = "Debug Hints";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "Turn on when a feature misbehaves; hints show each feature's status to help report problems";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "Turn on when a feature misbehaves; hints show each feature's status to help report problems, and are saved to Debug Log in About";
 "Analytics Log" = "Analytics Log";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "Shows the usage data Threads collects and what it contains. The log never leaves your device";
 "Welcome Screen" = "Welcome Screen";
@@ -397,8 +397,6 @@
 "What's New" = "What's New";
 "See what's new in this version" = "See what's new in this version";
 "What's New in ThreadsPulse %@" = "What's New in ThreadsPulse %@";
-"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them";
-"Sponsored posts mixed into the feed itself are hidden too" = "Sponsored posts mixed into the feed itself are hidden too";
 "Updated to the latest version" = "Updated to the latest version";
 "Get Started" = "Get Started";
 
@@ -569,7 +567,7 @@
 "Muted Rules" = "Muted Rules";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "Keywords, @authors and /regex/ rules, with how long each is muted";
 "Authors already read, so they don't have to be read again after reinstalling" = "Authors already read, so they don't have to be read again after reinstalling";
-"Export your settings to a file, and import it after reinstalling or on another device." = "Export your settings to a file, and import it after reinstalling or on another device. Muted rules and authors are added to the ones you have. Author info is kept for up to 21 days (1 day for authors without a location) and older entries aren't imported, so export again shortly before reinstalling.";
+"Export your settings to a file, and import it after reinstalling or on another device." = "Export your settings to a file, and import it after reinstalling or on another device. Muted rules and authors are added to the ones you have. Author info is kept for up to 60 days (7 days for authors without a location) and older entries aren't imported, so export again shortly before reinstalling.";
 
 /* Saved files */
 "Tap: playing music" = "Tap: playing music";
@@ -655,3 +653,37 @@
 "Right before or after Time, the two are shown together" = "Right before or after Time, the two are shown together";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time.";
 "After a change, reopen Threads to apply it to every post." = "After a change, reopen Threads to apply it to every post.";
+"Debug Log" = "Debug Log";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it.";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it.";
+"Debug log cleared" = "Debug log cleared";
+"Font" = "Font";
+"System Font" = "System Font";
+"Search Fonts" = "Search Fonts";
+"Imported Fonts" = "Imported Fonts";
+"iOS Fonts" = "iOS Fonts";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "Parts drawn by iOS, such as the keyboard and system menus, keep the system font.";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file.";
+"Every conversation on Threads starts here. 0123456789" = "Every conversation on Threads starts here. 0123456789";
+"Display Name" = "Display Name";
+"Import Font Files…" = "Import Font Files…";
+"Restart Threads to Apply?" = "Restart Threads to Apply?";
+"Threads closes; the new font is used when you open it again." = "Threads closes; the new font is used when you open it again.";
+"Restart Now" = "Restart Now";
+"%ld files couldn't be added. They may not be fonts." = "%ld files couldn't be added. They may not be fonts.";
+"Added %@" = "Added %@";
+"Text Size" = "Text Size";
+"Larger text may be cut off in some places." = "Larger text may be cut off in some places.";
+"Close Threads to Apply" = "Close Threads to Apply";
+"Rename" = "Rename";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it.";
+"Outline" = "Outline";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "Draws a rounded outline around the info. When off, it's plain gray text like the post time.";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Use an iOS font or import your own for text in Threads, and change the text size";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "If Author Info's outline doesn't suit a font, turn off Outline in Author Info.";
+"This hour's reading quota is used up, resumes in %ld min" = "This hour's reading quota is used up, resumes in %ld min";
+"Today's reading quota is used up, resumes in about %ld h" = "Today's reading quota is used up, resumes in about %ld h";
+"Paused after several failed reads in a row, resumes in %ld min" = "Paused after several failed reads in a row, resumes in %ld min";
+"Now also in Russian and Arabic" = "Now also in Russian and Arabic";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "Debug Hints are also saved to a file in About, ready to share when you report a problem";

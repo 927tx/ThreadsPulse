@@ -18,6 +18,7 @@
 #import "TPLocalization.h"
 #import "TPUI.h"
 #import "TPHUD.h"
+#import "TPLog.h"
 #import "TPCapsule.h"
 #import "TPVersion.h"
 #import "TPSideloadFix.h"
@@ -26,6 +27,7 @@
 #import "TPWelcomeViewController.h"
 #import "TPUpdateChecker.h"
 #import "TPAuthorInfo.h"
+#import "TPFont.h"
 
 // Swift classes have no usable headers, so methods called on them are declared here and
 // `self` is cast to id or UIView * before use.
@@ -48,11 +50,14 @@ static NSInteger gTPOwnPasteboardChange = -1;
 
 static void TPDebugNow(NSString *msg) {
     if (![TPPrefs boolForKey:TPKeyDebugToast]) return;
+    TPLogWrite(@"hint", msg);
     dispatch_async(dispatch_get_main_queue(), ^{ [TPHUD toast:[@"[TP] " stringByAppendingString:msg]]; });
 }
 
+// Every hint goes to the debug log; only the toast is throttled.
 static void TPDebug(NSString *msg) {
     if (![TPPrefs boolForKey:TPKeyDebugToast]) return;
+    TPLogWrite(@"hint", msg);
     static CFAbsoluteTime last = 0;
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (now - last < 2.0) return;
@@ -4883,29 +4888,42 @@ static BOOL TPHeaderCellIsExtended(UICollectionViewCell *cell) {
     return [rows containsIndex:(NSUInteger)ip.item];
 }
 
+// Whether a header cell's row has the extra line, noted each time the cell is handed out (below), so
+// its layout, which runs again and again while the feed scrolls, doesn't look its row up each time.
+static const void *kTPCellExtendedKey = &kTPCellExtendedKey;
+static const void *kTPCellContentKey = &kTPCellContentKey;   // TPWeakBox -> the cell's content view
+
 %hook _TtC21BCNFeedItemHeaderCell21BCNFeedItemHeaderCell
 - (void)layoutSubviews {
     %orig;
     CGFloat extra = [TPAuthorInfo extraHeaderHeight];
     if (extra <= 0) return;
     UICollectionViewCell *cell = (UICollectionViewCell *)self;
-    if (!TPHeaderCellIsExtended(cell)) return;
+    NSNumber *ext = objc_getAssociatedObject(cell, kTPCellExtendedKey);
+    if (ext ? !ext.boolValue : !TPHeaderCellIsExtended(cell)) return;
     static Class contentCls;
     if (!contentCls) contentCls = objc_getClass("_TtC21BCNFeedItemHeaderCell32BCNFeedItemHeaderCellContentView");
-    NSMutableArray *stack = [NSMutableArray arrayWithObject:cell];
-    while (stack.count) {
-        UIView *v = stack.lastObject; [stack removeLastObject];
-        if (contentCls && [v isKindOfClass:contentCls]) {
-            CGRect f = v.frame;
-            CGFloat natural = cell.bounds.size.height - extra - f.origin.y;
-            if (f.size.height > natural + 1 && natural > 20) {
-                f.size.height = natural;
-                v.frame = f;
-                [v layoutIfNeeded];
-            }
-            break;
+    if (!contentCls) return;
+    TPWeakBox *box = objc_getAssociatedObject(cell, kTPCellContentKey);
+    UIView *content = box.object;
+    if (!content || ![content isDescendantOfView:cell]) {
+        content = nil;
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:cell];
+        while (stack.count && !content) {
+            UIView *v = stack.lastObject; [stack removeLastObject];
+            if ([v isKindOfClass:contentCls]) content = v;
+            else for (UIView *s in v.subviews) [stack addObject:s];
         }
-        for (UIView *s in v.subviews) [stack addObject:s];
+        if (!content) return;
+        if (!box) { box = [TPWeakBox new]; objc_setAssociatedObject(cell, kTPCellContentKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+        box.object = content;
+    }
+    CGRect f = content.frame;
+    CGFloat natural = cell.bounds.size.height - extra - f.origin.y;
+    if (f.size.height > natural + 1 && natural > 20) {
+        f.size.height = natural;
+        content.frame = f;
+        [content layoutIfNeeded];
     }
 }
 %end
@@ -5288,18 +5306,20 @@ static BOOL TPCollectionViewIsComposer(UIView *cv) {
 // Feed posts' section controllers aren't binding ones, so they're also learned per class: once the
 // first row of a section controller class has been a header 3 times and never anything else, the
 // first row of a new one of that class is measured as a header straight away.
-static NSMutableDictionary<NSString *, NSNumber *> *gTPFirstRowHeaderCount;   // class -> count, -1 = not always
+// Keyed by the class itself (compared by address): these are asked for every row measured, and
+// making the class's name each time was a needless allocation.
+static NSMutableDictionary<id, NSNumber *> *gTPFirstRowHeaderCount;   // class -> count, -1 = not always
 static void TPLearnFirstRow(id sc, NSInteger item, BOOL isHeader) {
     if (item != 0 || !sc) return;
     if (!gTPFirstRowHeaderCount) gTPFirstRowHeaderCount = [NSMutableDictionary dictionary];
-    NSString *cls = NSStringFromClass([sc class]);
+    id cls = (id)[sc class];
     NSInteger n = gTPFirstRowHeaderCount[cls].integerValue;
     if (n < 0) return;
     gTPFirstRowHeaderCount[cls] = @(isHeader ? MIN(n + 1, 1000) : -1);
 }
 static BOOL TPFirstRowIsHeaderByClass(id sc, NSInteger item) {
     if (item != 0 || !sc) return NO;
-    return gTPFirstRowHeaderCount[NSStringFromClass([sc class])].integerValue >= 3;
+    return gTPFirstRowHeaderCount[(id)[sc class]].integerValue >= 3;
 }
 
 static BOOL TPRowIsHeaderModel(id sc, NSInteger item) {
@@ -5309,46 +5329,87 @@ static BOOL TPRowIsHeaderModel(id sc, NSInteger item) {
     if (![sc respondsToSelector:vmSel]) return NO;
     NSArray *vms = ((id (*)(id, SEL))objc_msgSend)(sc, vmSel);
     if (![vms isKindOfClass:[NSArray class]] || item < 0 || (NSUInteger)item >= vms.count) return NO;
-    static NSMutableDictionary<NSString *, NSNumber *> *known;
+    static NSMutableDictionary<id, NSNumber *> *known;
     if (!known) known = [NSMutableDictionary dictionary];
-    NSString *cls = NSStringFromClass([vms[item] class]);
+    id cls = (id)[vms[item] class];
     NSNumber *is = known[cls];
-    if (!is) { is = @([cls containsString:@"FeedItemHeaderCellViewModel"]); known[cls] = is; }
+    if (!is) { is = @([NSStringFromClass(cls) containsString:@"FeedItemHeaderCellViewModel"]); known[cls] = is; }
     return is.boolValue;
 }
 
 // A header row found only when its cell is made grows by the extra line after it was measured. Above
 // the visible area (scrolling up) that pushes everything below it down, so the content seems to
 // move faster than the finger; the scroll position is moved by the same amount to keep it still.
-static void TPInvalidateSectionKeepingOffset(id sc, UICollectionView *cv, NSIndexPath *path, CGFloat delta) {
-    UICollectionViewLayoutAttributes *a = [cv.collectionViewLayout layoutAttributesForItemAtIndexPath:path];
-    // A row starting above the top of the visible area pushes what's visible when it grows.
-    BOOL above = a && CGRectGetMinY(a.frame) < cv.contentOffset.y + cv.adjustedContentInset.top;
-    if (!above || delta == 0) { TPInvalidateSectionController(sc); return; }
-    __weak id weakSC = sc;
-    __weak UICollectionView *weakCV = cv;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        id s = weakSC;
-        UICollectionView *c = weakCV;
-        id ctx = [s respondsToSelector:@selector(collectionContext)] ? [s performSelector:@selector(collectionContext)] : nil;
-        SEL inv = NSSelectorFromString(@"invalidateLayoutForSectionController:completion:");
-        if (!ctx || ![ctx respondsToSelector:inv] || !c) return;
+// Every such row found while the feed is built (often several in one layout pass) is collected and
+// handled together at the end of that pass: one re-measure and one layout for all of them, rather
+// than one full update of the list for each row, which made scrolling stutter.
+@interface TPPendingGrow : NSObject
+@property (nonatomic, weak) id sc;
+@property (nonatomic, weak) UICollectionView *cv;
+@property (nonatomic) NSInteger item;
+@property (nonatomic) CGFloat delta;
+@end
+@implementation TPPendingGrow
+@end
+static NSMutableArray<TPPendingGrow *> *gTPPendingGrows;
+
+static void TPFlushPendingGrows(void) {
+    NSArray<TPPendingGrow *> *list = gTPPendingGrows;
+    gTPPendingGrows = nil;
+    if (!list.count) return;
+    SEL inv = NSSelectorFromString(@"invalidateLayoutForSectionController:completion:");
+    SEL secSel = NSSelectorFromString(@"sectionForSectionController:");
+    // Grouped by collection view (the feed, a thread page...).
+    NSMapTable<UICollectionView *, NSMutableArray<TPPendingGrow *> *> *byCV = [NSMapTable strongToStrongObjectsMapTable];
+    for (TPPendingGrow *g in list) {
+        UICollectionView *c = g.cv;
+        if (!c || !g.sc) continue;
+        NSMutableArray *a = [byCV objectForKey:c];
+        if (!a) { a = [NSMutableArray array]; [byCV setObject:a forKey:c]; }
+        [a addObject:g];
+    }
+    for (UICollectionView *c in byCV) {
         CGPoint before = c.contentOffset;
-        // Checked again now, when the layout actually changes: the feed may have moved since, and
-        // sections may have been added or removed above it.
-        NSInteger sec = NSNotFound;
-        SEL secSel = NSSelectorFromString(@"sectionForSectionController:");
-        @try { if ([ctx respondsToSelector:secSel]) sec = ((NSInteger (*)(id, SEL, id))objc_msgSend)(ctx, secSel, s); } @catch (__unused id e) {}
-        UICollectionViewLayoutAttributes *now = sec != NSNotFound && sec >= 0 && sec < c.numberOfSections && path.item < [c numberOfItemsInSection:sec]
-            ? [c.collectionViewLayout layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:path.item inSection:sec]] : nil;
-        BOOL stillAbove = now && CGRectGetMinY(now.frame) < before.y + c.adjustedContentInset.top;
+        CGFloat top = before.y + c.adjustedContentInset.top;
+        CGFloat shift = 0;
+        NSUInteger above = 0;
+        NSMutableArray *scs = [NSMutableArray array];
+        id ctx = nil;
+        for (TPPendingGrow *g in [byCV objectForKey:c]) {
+            id s = g.sc;
+            id sctx = [s respondsToSelector:@selector(collectionContext)] ? [s performSelector:@selector(collectionContext)] : nil;
+            if (!sctx || ![sctx respondsToSelector:inv]) continue;
+            ctx = sctx;
+            if (![scs containsObject:s]) [scs addObject:s];
+            // Where the row is now, before anything changes: the feed may have moved since, and
+            // sections may have been added or removed above it.
+            NSInteger sec = NSNotFound;
+            @try { if ([sctx respondsToSelector:secSel]) sec = ((NSInteger (*)(id, SEL, id))objc_msgSend)(sctx, secSel, s); } @catch (__unused id e) {}
+            UICollectionViewLayoutAttributes *now = sec != NSNotFound && sec >= 0 && sec < c.numberOfSections && g.item < [c numberOfItemsInSection:sec]
+                ? [c.collectionViewLayout layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:g.item inSection:sec]] : nil;
+            if (now && CGRectGetMinY(now.frame) < top) { shift += g.delta; above++; }
+        }
+        if (!scs.count || !ctx) continue;
         [UIView performWithoutAnimation:^{
-            ((void (*)(id, SEL, id, id))objc_msgSend)(ctx, inv, s, nil);
-            [c layoutIfNeeded];
+            for (id s in scs) ((void (*)(id, SEL, id, id))objc_msgSend)([s performSelector:@selector(collectionContext)], inv, s, nil);
+            if (shift != 0) [c layoutIfNeeded];
         }];
         // Only if UIKit didn't already keep the position itself.
-        if (stillAbove && fabs(c.contentOffset.y - before.y) < 0.5) c.contentOffset = CGPointMake(before.x, before.y + delta);
-    });
+        if (shift != 0 && fabs(c.contentOffset.y - before.y) < 0.5) c.contentOffset = CGPointMake(before.x, before.y + shift);
+        TPLogWrite(@"layout", [NSString stringWithFormat:@"own line: %lu rows re-measured after being shown (%lu above the screen, %lu posts)",
+                               (unsigned long)[byCV objectForKey:c].count, (unsigned long)above, (unsigned long)scs.count]);
+    }
+}
+
+static void TPInvalidateSectionKeepingOffset(id sc, UICollectionView *cv, NSIndexPath *path, CGFloat delta) {
+    if (!sc || !cv || delta == 0) return;
+    if (!gTPPendingGrows) {
+        gTPPendingGrows = [NSMutableArray array];
+        dispatch_async(dispatch_get_main_queue(), ^{ TPFlushPendingGrows(); });
+    }
+    TPPendingGrow *g = [TPPendingGrow new];
+    g.sc = sc; g.cv = cv; g.item = path.item; g.delta = delta;
+    [gTPPendingGrows addObject:g];
 }
 
 // Block Ads, last line: some accounts (a server-side test) get ads mixed into the feed itself,
@@ -5357,11 +5418,18 @@ static void TPInvalidateSectionKeepingOffset(id sc, UICollectionView *cv, NSInde
 // an ad; every row of it is then measured with no height. Decided once per section.
 static const void *kTPAdSectionKey = &kTPAdSectionKey;
 static const void *kTPAdClipKey = &kTPAdClipKey;   // a cell's own clipsToBounds while it shows an ad row
+static const void *kTPAdTouchKey = &kTPAdTouchKey; // and its own userInteractionEnabled
+// Clipping only hides what's drawn. The post header lets its profile picture be tapped below the
+// header row's own bounds, so a collapsed ad's header still took taps on the top of the next post
+// (and opened the advertiser's profile). An ad row takes no touches at all.
 static void TPClipAdCell(UICollectionViewCell *cell) {
     if (!cell) return;
-    if (!objc_getAssociatedObject(cell, kTPAdClipKey))
+    if (!objc_getAssociatedObject(cell, kTPAdClipKey)) {
         objc_setAssociatedObject(cell, kTPAdClipKey, @(cell.clipsToBounds), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(cell, kTPAdTouchKey, @(cell.userInteractionEnabled), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     cell.clipsToBounds = YES;
+    cell.userInteractionEnabled = NO;
 }
 static BOOL TPSectionIsAd(id sc) {
     return sc && [objc_getAssociatedObject(sc, kTPAdSectionKey) boolValue] && [TPPrefs boolForKey:TPKeyBlockAds];
@@ -5473,7 +5541,10 @@ static void TPCollapseAdSection(id sc, UICollectionView *cv, NSInteger section) 
     NSNumber *clip = objc_getAssociatedObject(cell, kTPAdClipKey);
     if (clip) {
         cell.clipsToBounds = clip.boolValue;
+        NSNumber *touch = objc_getAssociatedObject(cell, kTPAdTouchKey);
+        cell.userInteractionEnabled = touch ? touch.boolValue : YES;
         objc_setAssociatedObject(cell, kTPAdClipKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(cell, kTPAdTouchKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
     static Class headerCls;
@@ -5539,6 +5610,7 @@ static void TPCollapseAdSection(id sc, UICollectionView *cv, NSInteger section) 
                 if (extra > 0) TPInvalidateSectionKeepingOffset(sc, cv, path, -extra);
             }
         }
+        objc_setAssociatedObject(cell, kTPCellExtendedKey, @([rows containsIndex:(NSUInteger)path.item]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
     // Feed and replies auto-filter. On a thread page only muted rules apply (not New Accounts),
@@ -6448,7 +6520,7 @@ static void TPShowPostTextActions(UIView *cell, NSString *author, UIView *anchor
 
     [sheet addAction:[UIAlertAction actionWithTitle:TPL(@"Quick Translate") style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *a) {
         NSString *lang = NSLocale.preferredLanguages.firstObject ?: @"zh-TW";
-        NSString *tl = [lang hasPrefix:@"zh-Hans"] ? @"zh-CN" : ([lang hasPrefix:@"zh"] ? @"zh-TW" : ([lang hasPrefix:@"ja"] ? @"ja" : ([lang hasPrefix:@"ko"] ? @"ko" : ([lang hasPrefix:@"vi"] ? @"vi" : @"en"))));
+        NSString *tl = [lang hasPrefix:@"zh-Hans"] ? @"zh-CN" : ([lang hasPrefix:@"zh"] ? @"zh-TW" : ([lang hasPrefix:@"ja"] ? @"ja" : ([lang hasPrefix:@"ko"] ? @"ko" : ([lang hasPrefix:@"vi"] ? @"vi" : ([lang hasPrefix:@"ru"] ? @"ru" : ([lang hasPrefix:@"ar"] ? @"ar" : @"en"))))));
         NSURLComponents *comps = [NSURLComponents componentsWithString:@"https://translate.google.com/"];
         comps.queryItems = @[
             [NSURLQueryItem queryItemWithName:@"sl" value:@"auto"],
@@ -6578,12 +6650,39 @@ static UIView *TPHeaderMoreButton(UIView *header) {
 %end
 %end
 
+// Custom Font: system fonts Threads asks UIFont for become the chosen family (same size, closest
+// weight). Installed only when a font is set; TPFontReplace leaves named fonts alone and caches.
+%group CustomFont
+%hook UIFont
++ (UIFont *)systemFontOfSize:(CGFloat)size { return TPFontReplace(%orig); }
++ (UIFont *)systemFontOfSize:(CGFloat)size weight:(UIFontWeight)weight { return TPFontReplace(%orig); }
++ (UIFont *)boldSystemFontOfSize:(CGFloat)size { return TPFontReplace(%orig); }
++ (UIFont *)italicSystemFontOfSize:(CGFloat)size { return TPFontReplace(%orig); }
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style { return TPFontReplace(%orig); }
++ (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style compatibleWithTraitCollection:(UITraitCollection *)tc { return TPFontReplace(%orig); }
++ (UIFont *)fontWithDescriptor:(UIFontDescriptor *)descriptor size:(CGFloat)size { return TPFontReplace(%orig); }
++ (UIFont *)fontWithName:(NSString *)name size:(CGFloat)size { return TPFontReplace(%orig); }
+- (UIFont *)fontWithSize:(CGFloat)size { return TPFontReplace(%orig); }
+%end
+%hook UIFontDescriptor
+// A family without a bold (or italic) face answers nil, which some callers don't expect.
+- (UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)traits {
+    UIFontDescriptor *r = %orig;
+    return r ?: TPFontDescriptorFallback(self);
+}
+%end
+%end
+
 %ctor {
     @autoreleasepool {
+        // First, so a crash during the rest of startup is recorded too.
+        TPLogInstallCrashHandler();
         // Before Threads opens any cached files.
         [TPSettingsViewController runPendingCacheClear];
         TPSideloadFixInstall();
-        for (NSString *old in @[@"tp_last_logout", @"tp_logout_history", @"tp_logout_keychain", @"tp_swipe_lock_speed", @"tp_video_gestures", @"tp_parallel_download", @"tp_hide_reposts", @"tp_name_country", @"tp_new_settings_ui", @"tp_new_badges_1_32", @"tp_new_seen_1_32", @"tp_new_badges_1_33", @"tp_new_seen_1_33", @"tp_disable_hdr"])
+        TPLogMarkLaunch();
+        if (TPFontInstall()) %init(CustomFont);
+        for (NSString *old in @[@"tp_last_logout", @"tp_logout_history", @"tp_logout_keychain", @"tp_swipe_lock_speed", @"tp_video_gestures", @"tp_parallel_download", @"tp_hide_reposts", @"tp_name_country", @"tp_new_settings_ui", @"tp_new_badges_1_32", @"tp_new_seen_1_32", @"tp_new_badges_1_33", @"tp_new_seen_1_33", @"tp_new_badges_1_34", @"tp_new_seen_1_34", @"tp_disable_hdr"])
             [[TPPrefs defaults] removeObjectForKey:old];
         // Post Time Format used to be 4 fixed options; it is now made of parts.
         [TPPrefs migrateExactTime];
@@ -6699,7 +6798,10 @@ static UIView *TPHeaderMoreButton(UIView *header) {
                 if ([TPPrefs boolForKey:TPKeyBlockAnalytics])
                     msg = [msg stringByAppendingFormat:@"\n%@: %ld", TPL(@"Analytics blocked last session"),
                            (long)[[TPPrefs defaults] integerForKey:@"tp_analytics_last_dropped"]];
-                if ([TPPrefs boolForKey:TPKeyDebugToast]) [TPHUD toast:[@"[TP] " stringByAppendingString:msg]];
+                if ([TPPrefs boolForKey:TPKeyDebugToast]) {
+                    TPLogWrite(@"launch", msg);
+                    [TPHUD toast:[@"[TP] " stringByAppendingString:msg]];
+                }
             });
         }];
 

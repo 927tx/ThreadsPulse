@@ -15,6 +15,9 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "TPVersion.h"
+#import "TPLog.h"
+#import "TPSideloadFix.h"
+#import "TPFont.h"
 
 extern NSString *TPAnalyticsLogReport(void);
 static NSString *const kTPDonateURL = @"https://ko-fi.com/mumuisdog";
@@ -203,7 +206,7 @@ static NSString *TPPostTimeExample(void) {
         }
         _swatches = sw;
 
-        // Language: follow the system, or force English / Traditional Chinese.
+        // Language: follow the system, or force one of the bundle's languages.
         _sep2 = [UIView new];
         _sep2.backgroundColor = [accent colorWithAlphaComponent:0.30];
         [_card addSubview:_sep2];
@@ -213,7 +216,7 @@ static NSString *TPPostTimeExample(void) {
         _langLabel.textColor = UIColor.secondaryLabelColor;
         [_card addSubview:_langLabel];
         // Each language is listed in its own script so anyone can find theirs.
-        NSArray<NSString *> *names = @[TPL(@"Follow System"), @"English", @"繁體中文", @"简体中文", @"日本語", @"한국어", @"Tiếng Việt"];
+        NSArray<NSString *> *names = @[TPL(@"Follow System"), @"English", @"繁體中文", @"简体中文", @"日本語", @"한국어", @"Tiếng Việt", @"Русский", @"العربية"];
         NSInteger curLang = [TPPrefs integerForKey:TPKeyLanguage];
         if (curLang < 0 || curLang >= (NSInteger)names.count) curLang = 0;
         UIButtonConfiguration *c = [UIButtonConfiguration plainButtonConfiguration];
@@ -303,24 +306,30 @@ static BOOL TPConditionMet(NSArray *cond);
 @property (nonatomic, readonly) UILabel *textLabel;
 @property (nonatomic, readonly) UILabel *captionLabel;   // "Preview" unless changed
 + (instancetype)attachTo:(UITableView *)tv font:(UIFont *)font;
++ (instancetype)attachTo:(UITableView *)tv font:(UIFont *)font height:(CGFloat)height;
 - (void)follow:(UIScrollView *)sv;
+// Grows or shrinks to fit the text label's whole text (at least the height it was attached with).
+- (void)fitTextIn:(UITableView *)tv;
 @end
 
 @implementation TPPinnedPreview {
     UIView *_box;
+    CGFloat _height, _minHeight;
 }
-static const CGFloat kTPPinHeight = 92;
 
-+ (instancetype)attachTo:(UITableView *)tv font:(UIFont *)font {
-    TPPinnedPreview *v = [[TPPinnedPreview alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, kTPPinHeight)];
++ (instancetype)attachTo:(UITableView *)tv font:(UIFont *)font { return [self attachTo:tv font:font height:92]; }
+
++ (instancetype)attachTo:(UITableView *)tv font:(UIFont *)font height:(CGFloat)height {
+    TPPinnedPreview *v = [[TPPinnedPreview alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, height)];
+    v->_height = v->_minHeight = height;
     v.textLabel.font = font;
     v.layer.zPosition = 100;
     [tv addSubview:v];
     UIEdgeInsets in = tv.contentInset;
-    in.top += kTPPinHeight;
+    in.top += height;
     tv.contentInset = in;
     UIEdgeInsets si = tv.verticalScrollIndicatorInsets;
-    si.top += kTPPinHeight;
+    si.top += height;
     tv.verticalScrollIndicatorInsets = si;
     return v;
 }
@@ -348,15 +357,39 @@ static const CGFloat kTPPinHeight = 92;
     return self;
 }
 
+- (void)fitTextIn:(UITableView *)tv {
+    CGFloat w = tv.bounds.size.width - 2 * MAX(16, self.layoutMargins.left) - 28;
+    if (w <= 0 || !_textLabel.attributedText.length) return;
+    CGRect r = [_textLabel.attributedText boundingRectWithSize:CGSizeMake(w, CGFLOAT_MAX)
+        options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading context:nil];
+    CGFloat h = MAX(_minHeight, ceil(r.size.height) + 12 + 38 + 2);
+    CGFloat d = h - _height;
+    if (fabs(d) < 1) return;
+    _height = h;
+    // Move the list by the same amount: a larger inset alone leaves the offset where it was, so the
+    // grown preview would cover the top d points of the first row (the "System Font" row cut off).
+    CGPoint off = tv.contentOffset;
+    UIEdgeInsets in = tv.contentInset;
+    in.top += d;
+    tv.contentInset = in;
+    UIEdgeInsets si = tv.verticalScrollIndicatorInsets;
+    si.top += d;
+    tv.verticalScrollIndicatorInsets = si;
+    off.y -= d;
+    tv.contentOffset = off;
+    [self follow:tv];
+    [self setNeedsLayout];
+}
+
 - (void)follow:(UIScrollView *)sv {
-    self.frame = CGRectMake(0, sv.contentOffset.y + sv.adjustedContentInset.top - kTPPinHeight, sv.bounds.size.width, kTPPinHeight);
+    self.frame = CGRectMake(0, sv.contentOffset.y + sv.adjustedContentInset.top - _height, sv.bounds.size.width, _height);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width, x = MAX(16, self.layoutMargins.left);
     _captionLabel.frame = CGRectMake(x + 4, 8, w - 2 * x, 18);
-    _box.frame = CGRectMake(x, 30, w - 2 * x, kTPPinHeight - 38);
+    _box.frame = CGRectMake(x, 30, w - 2 * x, _height - 38);
     _textLabel.frame = CGRectInset(_box.bounds, 14, 6);
 }
 @end
@@ -883,6 +916,371 @@ static NSString *TPRuleTimeLeft(NSString *rule) {
 
 @end
 
+// Quits Threads after going back to the Home Screen, so it doesn't look like a crash.
+static void TPQuitToHomeScreen(void) {
+    UIApplication *app = UIApplication.sharedApplication;
+    if ([app respondsToSelector:@selector(suspend)]) [app performSelector:@selector(suspend)];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ exit(0); });
+}
+
+// "Font": the system font, imported font files, or one of iOS's families, each listed in its own
+// font. The choice applies after Threads restarts.
+@interface TPFontPickerViewController : UITableViewController <UIDocumentPickerDelegate, UISearchResultsUpdating>
+@end
+
+// The preview is pinned above the list, so it stays in view while the fonts scroll.
+enum { kTPFSDefault, kTPFSSize, kTPFSImported, kTPFSSystem, kTPFSCount };
+
+@implementation TPFontPickerViewController {
+    NSArray<TPFontEntry *> *_imported;
+    NSArray<NSString *> *_system;
+    NSString *_query;
+    UISearchController *_search;
+    UILabel *_sizeValue;
+    TPPinnedPreview *_pin;
+}
+
+- (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = TPL(@"Font");
+    self.tableView.backgroundColor = [TPUI pageColor];
+    self.tableView.sectionHeaderTopPadding = 6;
+    _search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    _search.searchResultsUpdater = self;
+    _search.obscuresBackgroundDuringPresentation = NO;
+    _search.hidesNavigationBarDuringPresentation = NO;
+    _search.searchBar.placeholder = TPL(@"Search Fonts");
+    self.navigationItem.searchController = _search;
+    self.navigationItem.hidesSearchBarWhenScrolling = YES;
+    // The whole sample, however many lines it takes in the chosen font and size.
+    _pin = [TPPinnedPreview attachTo:self.tableView font:[UIFont systemFontOfSize:15] height:92];
+    _pin.textLabel.adjustsFontSizeToFitWidth = NO;
+    _pin.textLabel.numberOfLines = 0;
+    _pin.textLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    [self reloadFonts];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [_pin fitTextIn:self.tableView];   // the width is known now (and changes on rotation)
+    [_pin follow:self.tableView];
+}
+- (void)scrollViewDidScroll:(UIScrollView *)sv { [_pin follow:sv]; }
+
+// The name line and a body line in the chosen font and size, as posts would show them.
+- (void)reloadPreview {
+    NSString *current = [TPFont currentFamily], *entry = [TPFont currentEntry];
+    CGFloat size = 15 * [TPFont currentScale] / 100.0;
+    NSMutableAttributedString *t = [[NSMutableAttributedString alloc] initWithString:TPL(@"Display Name") attributes:@{
+        NSFontAttributeName: [TPFont previewFontForEntry:entry family:current size:size weight:UIFontWeightSemibold], NSForegroundColorAttributeName: UIColor.labelColor }];
+    [t appendAttributedString:[[NSAttributedString alloc] initWithString:[@"\n" stringByAppendingString:TPL(@"Every conversation on Threads starts here. 0123456789")] attributes:@{
+        NSFontAttributeName: [TPFont previewFontForEntry:entry family:current size:size weight:UIFontWeightRegular], NSForegroundColorAttributeName: UIColor.labelColor }]];
+    _pin.textLabel.attributedText = t;
+    [_pin fitTextIn:self.tableView];
+}
+
+- (void)reloadFonts {
+    _imported = [TPFont importedEntries];
+    _system = [TPFont systemFamilies];
+    [self reloadPreview];   // a deleted family may have been the chosen one
+    [self.tableView reloadData];
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)sc {
+    NSString *q = [sc.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    _query = q.length ? q : nil;
+    [self.tableView reloadData];
+}
+
+// Imported fonts match by their name or the families inside.
+- (NSArray<TPFontEntry *> *)filteredEntries {
+    if (!_query) return _imported;
+    NSMutableArray *out = [NSMutableArray array];
+    for (TPFontEntry *e in _imported)
+        if ([e.name localizedCaseInsensitiveContainsString:_query] || [[e.families componentsJoinedByString:@" "] localizedCaseInsensitiveContainsString:_query]) [out addObject:e];
+    return out;
+}
+
+// The family an entry would use: the chosen one if it's the current entry, else its regional one.
+- (NSString *)familyForEntry:(TPFontEntry *)e {
+    NSString *current = [TPFont currentFamily];
+    if ([[TPFont currentEntry] isEqualToString:e.ident] && [e.families containsObject:current]) return current;
+    return [TPFont regionalFamilyOf:e.families];
+}
+
+- (NSArray<NSString *> *)filtered:(NSArray<NSString *> *)list {
+    if (!_query) return list;
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *f in list) if ([f localizedCaseInsensitiveContainsString:_query]) [out addObject:f];
+    return out;
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return kTPFSCount; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s {
+    if (s == kTPFSDefault) return _query ? 0 : 1;
+    if (s == kTPFSSize) return _query ? 0 : ([TPFont needsRestart] ? 2 : 1);   // + Close Threads to Apply
+    if (s == kTPFSImported) return (NSInteger)[self filteredEntries].count + (_query ? 0 : 1);   // + Import row
+    return (NSInteger)[self filtered:_system].count;
+}
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s {
+    if (s == kTPFSImported) return [self tableView:tv numberOfRowsInSection:s] ? TPL(@"Imported Fonts") : nil;
+    if (s == kTPFSSystem) return [self tableView:tv numberOfRowsInSection:s] ? TPL(@"iOS Fonts") : nil;
+    return nil;
+}
+- (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
+    if (_query) return nil;
+    if (s == kTPFSDefault) return [NSString stringWithFormat:@"%@\n%@", TPL(@"Parts drawn by iOS, such as the keyboard and system menus, keep the system font."),
+                                   TPL(@"If Author Info's outline doesn't suit a font, turn off Outline in Author Info.")];
+    if (s == kTPFSSize) return TPL(@"Larger text may be cut off in some places.");
+    if (s == kTPFSImported) return [NSString stringWithFormat:@"%@\n%@", TPL(@"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file."),
+                                    TPL(@"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it.")];
+    return nil;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:@"font"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"font"];
+    cell.accessoryType = UITableViewCellAccessoryNone;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    UIListContentConfiguration *c = [UIListContentConfiguration cellConfiguration];
+    NSString *current = [TPFont currentFamily], *currentEntry = [TPFont currentEntry];
+    if (ip.section == kTPFSSize && ip.row == 1) {
+        c.text = TPL(@"Close Threads to Apply");
+        c.textProperties.color = [TPUI accent];
+        c.textProperties.alignment = UIListContentTextAlignmentCenter;
+    } else if (ip.section == kTPFSSize) {
+        return [self sizeCell];
+    } else if (ip.section == kTPFSDefault) {
+        c.text = TPL(@"System Font");
+        c.textProperties.font = [TPFont previewFontForEntry:nil family:nil size:17 weight:UIFontWeightRegular];
+        if (!current) cell.accessoryType = UITableViewCellAccessoryCheckmark;
+    } else if (ip.section == kTPFSImported && ip.row < (NSInteger)[self filteredEntries].count) {
+        // Its name in its own font, with the variants inside and the space it takes.
+        TPFontEntry *e = [self filteredEntries][ip.row];
+        BOOL chosen = current && [e.ident isEqualToString:currentEntry];
+        c = [UIListContentConfiguration subtitleCellConfiguration];
+        c.text = chosen && e.families.count > 1 ? [TPFont currentDisplayName] : e.name;
+        c.textProperties.font = [TPFont previewFontForEntry:e.ident family:[self familyForEntry:e] size:17 weight:UIFontWeightRegular];
+        NSMutableArray *variants = [NSMutableArray array];
+        for (NSString *f in e.families) {
+            NSString *v = [f componentsSeparatedByString:@" "].lastObject;
+            [variants addObject:e.families.count > 1 && v.length <= 3 ? v : f];
+        }
+        c.secondaryText = [NSString stringWithFormat:@"%@ · %@", [variants componentsJoinedByString:@"、"],
+                           [NSByteCountFormatter stringFromByteCount:(long long)e.bytes countStyle:NSByteCountFormatterCountStyleFile]];
+        c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+        if (chosen) cell.accessoryType = UITableViewCellAccessoryCheckmark;
+    } else {
+        NSArray *list = ip.section == kTPFSImported ? @[] : [self filtered:_system];
+        if (ip.row >= (NSInteger)list.count) {   // Import Font Files…
+            c.text = TPL(@"Import Font Files…");
+            c.textProperties.color = [TPUI accent];
+            c.image = [UIImage systemImageNamed:@"plus.circle"];
+            c.imageProperties.tintColor = [TPUI accent];
+        } else {
+            NSString *family = list[ip.row];
+            c.text = family;
+            c.textProperties.font = [TPFont previewFontForEntry:nil family:family size:17 weight:UIFontWeightRegular];
+            if (!currentEntry && [family isEqualToString:current]) cell.accessoryType = UITableViewCellAccessoryCheckmark;
+        }
+    }
+    cell.contentConfiguration = c;
+    cell.backgroundColor = [TPUI cardColor];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == kTPFSSize) {
+        if (ip.row == 1) {
+            [[TPPrefs defaults] synchronize];
+            TPQuitToHomeScreen();
+        }
+        return;
+    }
+    if (ip.section == kTPFSDefault) { [self chooseEntry:nil family:nil]; return; }
+    if (ip.section == kTPFSImported) {
+        NSArray<TPFontEntry *> *list = [self filteredEntries];
+        if (ip.row >= (NSInteger)list.count) { [self importFonts]; return; }
+        [self chooseEntry:list[ip.row].ident family:[self familyForEntry:list[ip.row]]];
+        return;
+    }
+    [self chooseEntry:nil family:[self filtered:_system][ip.row]];
+}
+
+- (void)chooseEntry:(NSString *)entry family:(NSString *)family {
+    NSString *current = [TPFont currentFamily], *currentEntry = [TPFont currentEntry];
+    if ((family == current || [family isEqualToString:current]) && (entry == currentEntry || [entry isEqualToString:currentEntry])) return;
+    [TPFont setCurrentEntry:entry family:family];
+    [TPUI hapticLight];
+    [self reloadPreview];
+    [self.tableView reloadData];
+    if ([TPFont needsRestart]) [self askRestart];   // not when going back to what's already in use
+}
+
+- (void)askRestart {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:TPL(@"Restart Threads to Apply?")
+        message:TPL(@"Threads closes; the new font is used when you open it again.") preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:TPL(@"Later") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:TPL(@"Restart Now") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        [[TPPrefs defaults] synchronize];
+        TPQuitToHomeScreen();
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+// Text Size: a slider in 5% steps, shown while dragging and saved when the finger lifts.
+- (UITableViewCell *)sizeCell {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    cell.backgroundColor = [TPUI cardColor];
+    UILabel *title = [UILabel new];
+    title.text = TPL(@"Text Size");
+    _sizeValue = [UILabel new];
+    _sizeValue.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightRegular];
+    _sizeValue.textColor = UIColor.secondaryLabelColor;
+    _sizeValue.text = [NSString stringWithFormat:@"%ld%%", (long)[TPFont currentScale]];
+    UISlider *slider = [UISlider new];
+    slider.minimumValue = 80;
+    slider.maximumValue = 130;
+    slider.value = [TPFont currentScale];
+    slider.minimumTrackTintColor = [TPUI accent];
+    slider.minimumValueImage = [UIImage systemImageNamed:@"textformat.size.smaller"];
+    slider.maximumValueImage = [UIImage systemImageNamed:@"textformat.size.larger"];
+    slider.tintColor = UIColor.secondaryLabelColor;
+    [slider addTarget:self action:@selector(sliderChanged:) forControlEvents:UIControlEventValueChanged];
+    [slider addTarget:self action:@selector(sliderDone:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    for (UIView *v in @[title, _sizeValue, slider]) { v.translatesAutoresizingMaskIntoConstraints = NO; [cell.contentView addSubview:v]; }
+    UILayoutGuide *m = cell.contentView.layoutMarginsGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [title.leadingAnchor constraintEqualToAnchor:m.leadingAnchor],
+        [title.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:12],
+        [_sizeValue.trailingAnchor constraintEqualToAnchor:m.trailingAnchor],
+        [_sizeValue.firstBaselineAnchor constraintEqualToAnchor:title.firstBaselineAnchor],
+        [slider.leadingAnchor constraintEqualToAnchor:m.leadingAnchor],
+        [slider.trailingAnchor constraintEqualToAnchor:m.trailingAnchor],
+        [slider.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:10],
+        [slider.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-12],
+    ]];
+    return cell;
+}
+
+- (void)sliderChanged:(UISlider *)slider {
+    _sizeValue.text = [NSString stringWithFormat:@"%ld%%", (long)(lround(slider.value / 5.0) * 5)];
+}
+
+- (void)sliderDone:(UISlider *)slider {
+    NSInteger p = lround(slider.value / 5.0) * 5;
+    slider.value = p;
+    if (p == [TPFont currentScale]) return;
+    [TPFont setCurrentScale:p];
+    [TPUI hapticLight];
+    [self reloadPreview];
+    // The section may gain or lose its Close Threads to Apply row.
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:kTPFSSize] withRowAnimation:UITableViewRowAnimationAutomatic];
+}
+
+- (void)importFonts {
+    NSMutableArray *types = [NSMutableArray arrayWithObject:UTTypeFont];
+    for (NSString *ext in @[@"ttf", @"otf", @"ttc"]) {
+        UTType *t = [UTType typeWithFilenameExtension:ext];
+        if (t) [types addObject:t];
+    }
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+    p.allowsMultipleSelection = YES;
+    p.delegate = self;
+    [self presentViewController:p animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSInteger failed = 0;
+    NSArray<NSString *> *ids = [TPFont importFontsAtURLs:urls failed:&failed];
+    [self reloadFonts];
+    NSMutableArray *names = [NSMutableArray array];
+    TPFontEntry *last = nil;
+    for (TPFontEntry *e in _imported) if ([ids containsObject:e.ident]) { [names addObject:e.name]; last = e; }
+    if (failed) [TPHUD toast:[NSString stringWithFormat:TPL(@"%ld files couldn't be added. They may not be fonts."), (long)failed]];
+    else if (names.count) [TPHUD toast:[NSString stringWithFormat:TPL(@"Added %@"), [names componentsJoinedByString:@", "]]];
+    // Use the new font right away; one with several families (PingFang: HK, TC, SC, MO) in the
+    // variant for the device's region, as iOS does.
+    if (last) [self chooseEntry:last.ident family:[TPFont regionalFamilyOf:last.families]];
+}
+
+- (void)renameEntry:(TPFontEntry *)e {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:TPL(@"Rename") message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.text = e.name;
+        tf.clearButtonMode = UITextFieldViewModeWhileEditing;
+        tf.returnKeyType = UIReturnKeyDone;
+    }];
+    [a addAction:[UIAlertAction actionWithTitle:TPL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIAlertController *wa = a;
+    [a addAction:[UIAlertAction actionWithTitle:TPL(@"Done") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        [TPFont renameEntry:e.ident to:wa.textFields.firstObject.text];
+        [self reloadFonts];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)deleteEntry:(TPFontEntry *)e {
+    BOOL wasChosen = [[TPFont currentEntry] isEqualToString:e.ident];
+    [TPFont removeEntry:e.ident];
+    [self reloadFonts];
+    if (wasChosen && [TPFont needsRestart]) [self askRestart];
+}
+
+// Touch and hold an imported font: its variants (PingFang's TC, HK, SC…), Rename and Delete.
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tv contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)ip point:(CGPoint)point {
+    if (ip.section != kTPFSImported || ip.row >= (NSInteger)[self filteredEntries].count) return nil;
+    TPFontEntry *e = [self filteredEntries][ip.row];
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *suggested) {
+        NSMutableArray *items = [NSMutableArray array];
+        if (e.families.count > 1) {
+            BOOL chosen = [[TPFont currentEntry] isEqualToString:e.ident];
+            NSMutableArray *variants = [NSMutableArray array];
+            for (NSString *fam in e.families) {
+                UIAction *act = [UIAction actionWithTitle:fam image:nil identifier:nil handler:^(UIAction *x) {
+                    [self chooseEntry:e.ident family:fam];
+                }];
+                if (chosen && [fam isEqualToString:[TPFont currentFamily]]) act.state = UIMenuElementStateOn;
+                [variants addObject:act];
+            }
+            [items addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:variants]];
+        }
+        UIAction *rename = [UIAction actionWithTitle:TPL(@"Rename") image:[UIImage systemImageNamed:@"pencil"] identifier:nil handler:^(UIAction *x) {
+            [self renameEntry:e];
+        }];
+        UIAction *del = [UIAction actionWithTitle:TPL(@"Delete") image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction *x) {
+            [self deleteEntry:e];
+        }];
+        del.attributes = UIMenuElementAttributesDestructive;
+        [items addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[rename, del]]];
+        return [UIMenu menuWithTitle:e.name children:items];
+    }];
+}
+
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tv trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)ip {
+    if (ip.section != kTPFSImported) return nil;
+    NSArray<TPFontEntry *> *list = [self filteredEntries];
+    if (ip.row >= (NSInteger)list.count) return nil;
+    TPFontEntry *e = list[ip.row];
+    UIContextualAction *del = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:TPL(@"Delete")
+                                                                    handler:^(UIContextualAction *act, UIView *src, void (^done)(BOOL)) {
+        [self deleteEntry:e];
+        done(YES);
+    }];
+    UIContextualAction *rename = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:TPL(@"Rename")
+                                                                       handler:^(UIContextualAction *act, UIView *src, void (^done)(BOOL)) {
+        [self renameEntry:e];
+        done(YES);
+    }];
+    rename.backgroundColor = [TPUI accent];
+    return [UISwipeActionsConfiguration configurationWithActions:@[del, rename]];
+}
+
+@end
+
 @interface TPSettingsViewController () <UIDocumentPickerDelegate, UISearchBarDelegate>
 - (void)refreshCacheSize;
 @end
@@ -1150,7 +1548,7 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                   @"icon": @"arrow.clockwise" },
            ]},
         @{ @"header": @"Author Info",
-           @"footer": @"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll.",
+           @"footer": @"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll.",
            @"rows": @[
                @{ @"type": @"switch", @"key": TPKeyAuthorInfo, @"title": @"Show Author Info",
                   @"detail": @"Shows details from the author's \"About this profile\" with their name in the feed.",
@@ -1181,6 +1579,9 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                @{ @"type": @"switch", @"key": TPKeyAuthorOwnLine, @"title": @"Show on Its Own Line",
                   @"detail": @"Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room.",
                   @"icon": @"text.line.last.and.arrowtriangle.forward", @"showIf": @[TPKeyAuthorInfo, @1] },
+               @{ @"type": @"switch", @"key": TPKeyAuthorOutline, @"title": @"Outline",
+                  @"detail": @"Draws a rounded outline around the info. When off, it's plain gray text like the post time.",
+                  @"icon": @"capsule", @"showIf": @[TPKeyAuthorInfo, @1] },
            ]},
         @{ @"header": @"Hidden Items",
            @"groups": @[@"Suggested Content", @"Content Filters", @"Interface Buttons"],
@@ -1255,6 +1656,8 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                   @"icon": @"heart" },
                @{ @"type": @"action", @"action": @"timeFormat", @"title": @"Post Time Format", @"detail": @"",
                   @"icon": @"clock" },
+               @{ @"type": @"action", @"action": @"font", @"title": @"Font", @"detail": @"",
+                  @"icon": @"textformat.size" },
                @{ @"type": @"switch", @"key": TPKeyPinTabBar, @"title": @"Keep Tab Bar Visible",
                   @"detail": @"Scrolling won't hide the tab bar at the bottom; it always stays on screen",
                   @"icon": @"dock.rectangle" },
@@ -1317,6 +1720,8 @@ static UIImage *TPSquareIconWith(NSString *symbol, UIColor *bg, UIColor *fg) {
                @{ @"type": @"info", @"group": @"Environment", @"title": @"iOS Version", @"value": TPAboutRows()[3][1], @"icon": @"gear" },
                @{ @"type": @"action", @"group": @"Environment", @"action": @"copyAbout", @"title": @"Copy All Info", @"detail": @"",
                   @"icon": @"doc.on.doc" },
+               @{ @"type": @"action", @"group": @"Environment", @"action": @"debugLog", @"title": @"Debug Log", @"detail": @"",
+                  @"icon": @"doc.text.magnifyingglass" },
                @{ @"type": @"action", @"group": @"Links", @"action": @"checkUpdate", @"title": @"Check for Updates", @"detail": @"",
                   @"icon": @"arrow.down.circle" },
                @{ @"type": @"weblink", @"group": @"Links", @"url": kTPRepoURL, @"title": @"Source Code on GitHub", @"icon": @"chevron.left.forwardslash.chevron.right" },
@@ -1793,7 +2198,8 @@ static NSArray<NSArray<NSString *> *> *TPAboutRows(void) {
               @[@"Threads Version", threads, @"at"],
               @[@"Bundle ID", NSBundle.mainBundle.bundleIdentifier ?: @"?", @"shippingbox"],
               @[@"iOS Version", TPOSVersionWithBuild(), @"gear"],
-              @[@"Device", TPDeviceModel(), @"iphone"] ];
+              @[@"Device", TPDeviceModel(), @"iphone"],
+              @[@"Font", [NSString stringWithFormat:@"%@ · %ld%%", [TPFont activeDisplayName] ?: @"System", (long)[TPFont activeScale]], @"textformat.size"] ];
 }
 
 - (void)copyAbout:(id)sender {
@@ -1803,6 +2209,58 @@ static NSArray<NSArray<NSString *> *> *TPAboutRows(void) {
     UIPasteboard.generalPasteboard.string = [lines componentsJoinedByString:@"\n"];
     [TPUI hapticLight];
     [TPHUD toast:TPL(@"Copied")];
+}
+
+// Debug Log (About page): share or clear the file Debug Hints are written to. The shared file
+// starts with the About facts and the author info diagnostics, so one file is enough to report.
+- (void)showDebugLogFrom:(UIView *)source {
+    NSUInteger lines = TPLogLineCount();
+    NSString *msg;
+    if (!lines) {
+        msg = TPL(@"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it.");
+    } else {
+        NSString *size = [NSByteCountFormatter stringFromByteCount:(long long)TPLogSize() countStyle:NSByteCountFormatterCountStyleFile];
+        msg = [NSString stringWithFormat:TPL(@"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it."),
+               (long)lines, size];
+    }
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:TPL(@"Debug Log") message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:TPL(@"Share") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        [self shareDebugLogFrom:source];
+    }]];
+    if (lines) {
+        [a addAction:[UIAlertAction actionWithTitle:TPL(@"Clear") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
+            TPLogClear();
+            [TPHUD toast:TPL(@"Debug log cleared")];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:TPL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)shareDebugLogFrom:(UIView *)source {
+    NSMutableString *text = [NSMutableString stringWithString:@"ThreadsPulse debug log\n"];
+    for (NSArray *r in TPAboutRows()) [text appendFormat:@"%@: %@\n", r[0], r[1]];
+    [text appendFormat:@"Sideload Fix: %@ · %@\n", TPSideloadFixStatus() ?: @"-", TPSideloadFixStats()];
+    [text appendFormat:@"Debug Hints: %@\n", [TPPrefs boolForKey:TPKeyDebugToast] ? @"on" : @"off"];
+    NSDateFormatter *f = [NSDateFormatter new];
+    f.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    f.dateFormat = @"yyyy-MM-dd HH:mm:ss ZZZZZ";
+    [text appendFormat:@"Exported: %@\n\n----- Author Info -----\n%@\n\n----- Log -----\n%@", [f stringFromDate:[NSDate date]],
+     [TPAuthorInfo diagnostics], TPLogContents()];
+    f.dateFormat = @"yyyy-MM-dd_HH-mm-ss";
+    NSString *name = [NSString stringWithFormat:@"ThreadsPulse_DebugLog_%@_%@.txt", TP_VERSION, [f stringFromDate:[NSDate date]]];
+    NSURL *file = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+    if (![text writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:nil]) {
+        [TPHUD toast:TPL(@"Export failed")];
+        return;
+    }
+    UIActivityViewController *av = [[UIActivityViewController alloc] initWithActivityItems:@[file] applicationActivities:nil];
+    av.completionWithItemsHandler = ^(UIActivityType type, BOOL done, NSArray *items, NSError *err) {
+        [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
+    };
+    av.popoverPresentationController.sourceView = source;
+    av.popoverPresentationController.sourceRect = source.bounds;
+    [self presentViewController:av animated:YES completion:nil];
 }
 
 // Download Manager row: the live state on the right (downloading %, queue, failures in red).
@@ -1846,15 +2304,14 @@ static NSArray<NSArray<NSString *> *> *TPAboutRows(void) {
 // pill after each new option's name, until that page has been opened and left. Only after an
 // update (the What's New check sets the flag): on a new install everything is new.
 static NSDictionary<NSString *, NSArray<NSString *> *> *TPNewInThisRelease(void) {
-    return @{ @"Ads & Privacy": @[TPKeyBlockAds, TPKeyStripTracking],
-              @"Media Download": @[TPKeyDownloadPostOnly],
-              @"Player": @[TPKeyShowVideoTime],
-              @"Interface & Interactions": @[TPKeySkipLaunchAnimation] };
+    return @{ @"Author Info": @[TPKeyAuthorOutline],
+              @"Interface & Interactions": @[@"font"],
+              @"About": @[@"debugLog"] };
 }
-static NSString *const kTPNewSeenKey = @"tp_new_seen_1_34";
+static NSString *const kTPNewSeenKey = @"tp_new_seen_1_35";
 static BOOL TPPageHasNew(NSString *header) {
     NSUserDefaults *d = [TPPrefs defaults];
-    if (![d boolForKey:@"tp_new_badges_1_34"] || !TPNewInThisRelease()[header]) return NO;
+    if (![d boolForKey:@"tp_new_badges_1_35"] || !TPNewInThisRelease()[header]) return NO;
     return ![[d arrayForKey:kTPNewSeenKey] containsObject:header];
 }
 static BOOL TPRowIsNew(NSString *header, NSDictionary *row) {
@@ -2071,8 +2528,12 @@ static UIView *TPChevronAccessory(NSString *value) {
     // Rows that open a page of their own get a chevron (and the muted rules their count), so
     // they read as something to tap into rather than plain text.
     NSString *act = row[@"action"];
-    if ([act isEqualToString:@"editKeywords"] || [act isEqualToString:@"authorStats"] || [act isEqualToString:@"nameFormat"] || [act isEqualToString:@"timeFormat"]) {
+    if ([act isEqualToString:@"editKeywords"] || [act isEqualToString:@"authorStats"] || [act isEqualToString:@"nameFormat"] || [act isEqualToString:@"timeFormat"] || [act isEqualToString:@"font"]) {
         NSString *value = nil;
+        if ([act isEqualToString:@"font"]) {
+            value = [TPFont currentDisplayName] ?: TPL(@"System Font");
+            if ([TPFont currentScale] != 100) value = [NSString stringWithFormat:@"%@ · %ld%%", value, (long)[TPFont currentScale]];
+        }
         if ([act isEqualToString:@"editKeywords"]) {
             NSUInteger n = [TPPrefs mutedRules].count;
             value = n ? [NSString stringWithFormat:TPL(@"%lu rules"), (unsigned long)n] : TPL(@"None");
@@ -2157,10 +2618,12 @@ static const void *kTPSwitchKey = &kTPSwitchKey;
         else if ([row[@"action"] isEqualToString:@"authorStatus"]) [self showAuthorStatus];
         else if ([row[@"action"] isEqualToString:@"authorStats"]) [self.navigationController pushViewController:[TPAuthorStatsViewController new] animated:YES];
         else if ([row[@"action"] isEqualToString:@"copyAbout"]) [self copyAbout:nil];
+        else if ([row[@"action"] isEqualToString:@"debugLog"]) [self showDebugLogFrom:cell];
         else if ([row[@"action"] isEqualToString:@"checkUpdate"]) [TPUpdateChecker checkNow];
         else if ([row[@"action"] isEqualToString:@"editKeywords"]) [self editMutedKeywords];
         else if ([row[@"action"] isEqualToString:@"nameFormat"]) [self.navigationController pushViewController:[TPFileNameFormatViewController new] animated:YES];
         else if ([row[@"action"] isEqualToString:@"timeFormat"]) [self.navigationController pushViewController:[TPPostTimeFormatViewController new] animated:YES];
+        else if ([row[@"action"] isEqualToString:@"font"]) [self.navigationController pushViewController:[TPFontPickerViewController new] animated:YES];
         else [self importSettings];
     } else if ([type isEqualToString:@"link"]) {
         [self openLink:row[@"url"]];
@@ -2210,8 +2673,14 @@ static const void *kTPSwitchKey = &kTPSwitchKey;
     NSMutableString *msg = [NSMutableString stringWithFormat:TPL(@"%lu authors cached · %lu read since launch"),
                             (unsigned long)[TPAuthorInfo cachedCount], (unsigned long)[TPAuthorInfo sessionRequestCount]];
     [msg appendString:@"\n"];
-    if (left > 0) [msg appendFormat:TPL(@"Paused by rate limit protection, resumes in %ld min"), (long)ceil(left / 60.0)];
-    else [msg appendString:TPL(@"Reading normally")];
+    // Say why: the tweak's own quota running out is normal heavy use, not Threads limiting anything.
+    NSString *kind = [TPAuthorInfo pausedKind];
+    long mins = (long)ceil(left / 60.0);
+    if (left <= 0) [msg appendString:TPL(@"Reading normally")];
+    else if ([kind isEqualToString:@"hour"]) [msg appendFormat:TPL(@"This hour's reading quota is used up, resumes in %ld min"), mins];
+    else if ([kind isEqualToString:@"day"]) [msg appendFormat:TPL(@"Today's reading quota is used up, resumes in about %ld h"), MAX(1L, (long)lround(left / 3600.0))];
+    else if ([kind isEqualToString:@"errors"]) [msg appendFormat:TPL(@"Paused after several failed reads in a row, resumes in %ld min"), mins];
+    else [msg appendFormat:TPL(@"Paused by rate limit protection, resumes in %ld min"), mins];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:TPL(@"Read Status & Cache") message:msg
                                                         preferredStyle:UIAlertControllerStyleAlert];
     if (left > 0) {
@@ -2669,10 +3138,7 @@ static NSString *TPBytes(unsigned long long n) {
             [d setObject:kinds forKey:kTPClearCacheKinds];
             [d setBool:YES forKey:kTPClearCachePending];
             [d synchronize];
-            // Back to the Home Screen first so it doesn't look like a crash, then quit.
-            UIApplication *app = UIApplication.sharedApplication;
-            if ([app respondsToSelector:@selector(suspend)]) [app performSelector:@selector(suspend)];
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ exit(0); });
+            TPQuitToHomeScreen();
         }];
     }]];
     [self presentViewController:a animated:YES completion:nil];

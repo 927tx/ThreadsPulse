@@ -192,12 +192,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "开启：放在名称下方一行，完整显示\n关闭：放在名称旁，空间不足时精简或隐藏";
 "Read Status & Cache" = "读取状态与缓存";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "查看缓存数量与读取状态，也可清除缓存";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "为避免被 Threads 限制，作者信息会逐一读取并缓存最多 21 天，必要时自动暂停 1 小时。布局设置会在滚动时应用。";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "为避免被 Threads 限制，作者信息会逐一读取并缓存最多 60 天，必要时自动暂停 1 小时。布局设置会在滚动时应用。";
 
 /* - 操作提示 */
 "Not shared" = "未分享";
 "%lu authors · %lu countries or regions" = "%lu 位作者 · %lu 个国家或地区";
-"Counts the authors currently cached (kept for up to 21 days)." = "统计范围为目前缓存中的作者（最多保留 21 天）。";
+"Counts the authors currently cached (kept for up to 60 days)." = "统计范围为目前缓存中的作者（最多保留 60 天）。";
 "No author info yet. Browse the feed and it will appear here." = "尚无作者信息，浏览动态后就会显示在这里。";
 "Tap an author to open their profile." = "点击作者即可打开其个人主页。";
 "User ID" = "用户 ID";
@@ -333,7 +333,7 @@
 /* - 设置页选项 */
 "Advanced" = "高级";
 "Debug Hints" = "调试提示";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "功能异常时开启，界面会显示各功能的运行状态，方便反馈问题";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "功能异常时开启，界面会显示各功能的运行状态，并记录在“关于”的调试记录，方便反馈问题";
 "Analytics Log" = "分析数据上报记录";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "显示 Threads 收集的使用记录与内容，记录不会离开你的手机";
 "Welcome Screen" = "欢迎界面";
@@ -397,8 +397,6 @@
 "What's New" = "新功能介绍";
 "See what's new in this version" = "查看此版本的新功能";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ 新功能";
-"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "“复制链接”生成的 threads.com/share/ 短链接会换成普通帖子链接，不再带有分享者信息";
-"Sponsored posts mixed into the feed itself are hidden too" = "混在动态中的赞助帖子也会被隐藏";
 "Updated to the latest version" = "已更新到最新版本";
 "Get Started" = "开始使用";
 
@@ -569,7 +567,7 @@
 "Muted Rules" = "屏蔽规则";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "关键词、@账号与 /正则表达式/ 规则，以及各自的屏蔽期限";
 "Authors already read, so they don't have to be read again after reinstalling" = "已读取的作者信息，重新安装后不用再读取一次";
-"Export your settings to a file, and import it after reinstalling or on another device." = "将设置导出为文件，重新安装或换手机后再导入，屏蔽规则与作者信息会与现有的合并。作者信息最多保存 21 天（没有地区的为 1 天），过期的不会导入，建议在重新安装前再导出一次。";
+"Export your settings to a file, and import it after reinstalling or on another device." = "将设置导出为文件，重新安装或换手机后再导入，屏蔽规则与作者信息会与现有的合并。作者信息最多保存 60 天（没有地区的为 7 天），过期的不会导入，建议在重新安装前再导出一次。";
 
 /* Saved files */
 "Tap: playing music" = "点击：播放音乐";
@@ -655,3 +653,37 @@
 "Right before or after Time, the two are shown together" = "紧接在时间前后时，两者会合并显示";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "点按项目即可开启或关闭，拖动 ≡ 可调整顺序。只开启相对时间时，会显示 Threads 原本的时间。";
 "After a change, reopen Threads to apply it to every post." = "更改后重新打开 Threads，即可应用到所有帖子。";
+"Debug Log" = "调试记录";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "还没有调试记录。请先到“高级”开启调试提示，重现问题后再回到这里分享。";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "共 %ld 行，%@。包含调试提示、作者信息诊断与设备信息。分享之前不会离开你的手机。";
+"Debug log cleared" = "已清除调试记录";
+"Font" = "字体";
+"System Font" = "系统字体";
+"Search Fonts" = "搜索字体";
+"Imported Fonts" = "导入的字体";
+"iOS Fonts" = "iOS 字体";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "由 iOS 绘制的部分（例如键盘和系统菜单）仍使用系统字体。";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "支持 .ttf、.otf 和 .ttc 文件。同一字体家族请导入所有字重（例如 Regular 和 Bold），粗体文字才会保持粗体；可变字体一个文件就包含所有字重。";
+"Every conversation on Threads starts here. 0123456789" = "Threads 上的每一段对话，都从这里开始。0123456789";
+"Display Name" = "显示名称";
+"Import Font Files…" = "导入字体文件…";
+"Restart Threads to Apply?" = "重新启动 Threads 以应用？";
+"Threads closes; the new font is used when you open it again." = "Threads 会关闭，再次打开时就会使用新字体。";
+"Restart Now" = "立即重新启动";
+"%ld files couldn't be added. They may not be fonts." = "%ld 个文件无法添加，可能不是字体文件。";
+"Added %@" = "已添加 %@";
+"Text Size" = "文字大小";
+"Larger text may be cut off in some places." = "文字放大后，部分地方可能会被截断。";
+"Close Threads to Apply" = "关闭 Threads 以应用";
+"Rename" = "重命名";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "每次导入都会分开保存，字体名称相同也不会互相替换。长按可选择地区版本、重命名或删除。";
+"Outline" = "外框";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "在信息外加上圆角外框。关闭时改为与发帖时间一样的灰色文字。";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Threads 的文字可以改用 iOS 内置字体或自己导入的字体，也能调整文字大小";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "读取更快、更稳定，最多保留 60 天；外框现在可以关闭";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "如果作者信息的外框与字体不协调，可以到“作者信息”关闭“外框”。";
+"This hour's reading quota is used up, resumes in %ld min" = "本小时的读取额度已用完，%ld 分钟后恢复";
+"Today's reading quota is used up, resumes in about %ld h" = "今天的读取额度已用完，约 %ld 小时后恢复";
+"Paused after several failed reads in a row, resumes in %ld min" = "连续读取失败，暂停中，%ld 分钟后恢复";
+"Now also in Russian and Arabic" = "新增俄语与阿拉伯语界面";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "调试提示也会保存为文件，可在“关于”分享，反馈问题更方便";

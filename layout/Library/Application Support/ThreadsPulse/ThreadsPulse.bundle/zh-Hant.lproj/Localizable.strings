@@ -192,12 +192,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "開啟：放在名稱下方一行，完整顯示\n關閉：放在名稱旁，空間不足時精簡或隱藏";
 "Read Status & Cache" = "讀取狀態與快取";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "查看快取數量與讀取狀態，也可清除快取";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "為避免被 Threads 限制，作者資訊會逐一讀取並快取最多 21 天，必要時自動暫停 1 小時。版面設定會在捲動時套用。";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "為避免被 Threads 限制，作者資訊會逐一讀取並快取最多 60 天，必要時自動暫停 1 小時。版面設定會在捲動時套用。";
 
 /* - 操作提示 */
 "Not shared" = "未分享";
 "%lu authors · %lu countries or regions" = "%lu 位作者 · %lu 個國家或地區";
-"Counts the authors currently cached (kept for up to 21 days)." = "統計範圍為目前快取中的作者（最多保留 21 天）。";
+"Counts the authors currently cached (kept for up to 60 days)." = "統計範圍為目前快取中的作者（最多保留 60 天）。";
 "No author info yet. Browse the feed and it will appear here." = "尚無作者資訊，瀏覽動態後就會顯示在這裡。";
 "Tap an author to open their profile." = "點選作者即可開啟其個人檔案。";
 "User ID" = "使用者 ID";
@@ -333,7 +333,7 @@
 /* - 設定頁選項 */
 "Advanced" = "進階";
 "Debug Hints" = "除錯提示";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "功能異常時開啟，畫面會顯示各功能的運作狀態，方便回報問題";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "功能異常時開啟，畫面會顯示各功能的運作狀態，並記錄在「關於」的除錯紀錄，方便回報問題";
 "Analytics Log" = "分析回傳紀錄";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "顯示 Threads 收集的使用紀錄與內容，紀錄不會離開你的手機";
 "Welcome Screen" = "歡迎畫面";
@@ -397,8 +397,6 @@
 "What's New" = "新功能介紹";
 "See what's new in this version" = "查看這個版本的新功能";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ 新功能";
-"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "「複製連結」產生的 threads.com/share/ 短網址會換成一般串文連結，不再帶有分享者資訊";
-"Sponsored posts mixed into the feed itself are hidden too" = "混在動態中的贊助串文也會被隱藏";
 "Updated to the latest version" = "已更新到最新版本";
 "Get Started" = "開始使用";
 
@@ -569,7 +567,7 @@
 "Muted Rules" = "屏蔽規則";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "關鍵字、@帳號與 /正規表達式/ 規則，以及各自的屏蔽期限";
 "Authors already read, so they don't have to be read again after reinstalling" = "已讀取的作者資訊，重新安裝後不用再讀取一次";
-"Export your settings to a file, and import it after reinstalling or on another device." = "將設定匯出成檔案，重新安裝或換手機後再匯入，屏蔽規則與作者資訊會與現有的合併。作者資訊最多保存 21 天（沒有地區的為 1 天），過期的不會匯入，建議在重新安裝前再匯出一次。";
+"Export your settings to a file, and import it after reinstalling or on another device." = "將設定匯出成檔案，重新安裝或換手機後再匯入，屏蔽規則與作者資訊會與現有的合併。作者資訊最多保存 60 天（沒有地區的為 7 天），過期的不會匯入，建議在重新安裝前再匯出一次。";
 
 /* Saved files */
 "Tap: playing music" = "點擊：播放音樂";
@@ -655,3 +653,37 @@
 "Right before or after Time, the two are shown together" = "緊接在時間前後時，兩者會合併顯示";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "點選項目即可開啟或關閉，拖曳 ≡ 可調整順序。只開啟相對時間時，會顯示 Threads 原本的時間。";
 "After a change, reopen Threads to apply it to every post." = "變更後重新開啟 Threads，即可套用到所有串文。";
+"Debug Log" = "除錯紀錄";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "還沒有除錯紀錄。請先到「進階」開啟除錯提示，重現問題後再回到這裡分享。";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "共 %ld 行，%@。包含除錯提示、作者資訊診斷與裝置資訊。分享之前不會離開你的手機。";
+"Debug log cleared" = "已清除除錯紀錄";
+"Font" = "字體";
+"System Font" = "系統字體";
+"Search Fonts" = "搜尋字體";
+"Imported Fonts" = "匯入的字體";
+"iOS Fonts" = "iOS 字體";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "由 iOS 繪製的部分（例如鍵盤和系統選單）仍使用系統字體。";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "支援 .ttf、.otf 和 .ttc 檔。同一字體家族請匯入所有字重（例如 Regular 和 Bold），粗體文字才會維持粗體；可變字體一個檔案就包含所有字重。";
+"Every conversation on Threads starts here. 0123456789" = "Threads 上的每一段對話，都從這裡開始。0123456789";
+"Display Name" = "顯示名稱";
+"Import Font Files…" = "匯入字體檔…";
+"Restart Threads to Apply?" = "重新啟動 Threads 以套用？";
+"Threads closes; the new font is used when you open it again." = "Threads 會關閉，再次開啟時就會使用新字體。";
+"Restart Now" = "立即重新啟動";
+"%ld files couldn't be added. They may not be fonts." = "%ld 個檔案無法加入，可能不是字體檔。";
+"Added %@" = "已加入 %@";
+"Text Size" = "文字大小";
+"Larger text may be cut off in some places." = "文字放大後，部分地方可能會被截斷。";
+"Close Threads to Apply" = "關閉 Threads 以套用";
+"Rename" = "重新命名";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "每次匯入都會分開保存，字體名稱相同也不會互相取代。長按可選擇地區版本、重新命名或刪除。";
+"Outline" = "外框";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "在資訊外加上圓角外框。關閉時改為跟發文時間一樣的灰色文字。";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Threads 的文字可以改用 iOS 內建字體或自己匯入的字體，也能調整文字大小";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "讀取更快、更穩定，最多保留 60 天；外框現在可以關閉";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "如果作者資訊的外框與字體不協調，可以到「作者資訊」關閉「外框」。";
+"This hour's reading quota is used up, resumes in %ld min" = "本小時的讀取額度已用完，%ld 分鐘後恢復";
+"Today's reading quota is used up, resumes in about %ld h" = "今天的讀取額度已用完，約 %ld 小時後恢復";
+"Paused after several failed reads in a row, resumes in %ld min" = "連續讀取失敗，暫停中，%ld 分鐘後恢復";
+"Now also in Russian and Arabic" = "新增俄文與阿拉伯文介面";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "除錯提示也會存成檔案，可在「關於」分享，回報問題更方便";

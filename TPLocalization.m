@@ -54,10 +54,10 @@ static NSBundle *TPBundle(void) {
 // which follows the host app's language for a bundle that isn't the app's own (a sideloaded or
 // re-signed Threads can end up in English that way).
 static NSDictionary<NSString *, NSString *> *TPChosenTable(NSBundle *b) {
-    static NSString *const codes[] = { nil, @"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko", @"vi" };
-    static NSDictionary *tables[7];
+    static NSString *const codes[] = { nil, @"en", @"zh-Hant", @"zh-Hans", @"ja", @"ko", @"vi", @"ru", @"ar" };
+    static NSDictionary *tables[9];
     NSInteger lang = [[TPPrefs defaults] integerForKey:TPKeyLanguage];
-    if (lang < 0 || lang > 6) lang = 0;
+    if (lang < 0 || lang > 8) lang = 0;
     // TPL() is also called from background queues (downloads, Author Info): load each table once,
     // under a lock, so two threads can't store it at the same time.
     @synchronized ([NSBundle class]) {

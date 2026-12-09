@@ -192,12 +192,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "オン：名前の下の行に全文を表示します\nオフ：名前の横に表示し、スペースが足りないと短縮または非表示になります";
 "Read Status & Cache" = "読み込み状況とキャッシュ";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "キャッシュ数と読み込み状況を確認したり、キャッシュを消去したりできます";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Threads の制限を避けるため、投稿者情報は 1 人ずつ読み込んで最大 21 日間キャッシュし、必要に応じて 1 時間自動停止します。レイアウトの変更はスクロール時に反映されます。";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Threads の制限を避けるため、投稿者情報は 1 人ずつ読み込んで最大 60 日間キャッシュし、必要に応じて 1 時間自動停止します。レイアウトの変更はスクロール時に反映されます。";
 
 /* - 操作時の表示 */
 "Not shared" = "非公開";
 "%lu authors · %lu countries or regions" = "投稿者 %lu 人 · %lu か国・地域";
-"Counts the authors currently cached (kept for up to 21 days)." = "現在キャッシュされている投稿者が対象です（最大 21 日間保持）。";
+"Counts the authors currently cached (kept for up to 60 days)." = "現在キャッシュされている投稿者が対象です（最大 60 日間保持）。";
 "No author info yet. Browse the feed and it will appear here." = "まだ投稿者情報がありません。フィードを見るとここに表示されます。";
 "Tap an author to open their profile." = "投稿者をタップするとプロフィールを開きます。";
 "User ID" = "ユーザー ID";
@@ -333,7 +333,7 @@
 /* - 設定項目 */
 "Advanced" = "詳細設定";
 "Debug Hints" = "デバッグ表示";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "機能がうまく動かないときにオンにすると、各機能の動作状況が表示され、問題の報告に役立ちます";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "機能がうまく動かないときにオンにすると、各機能の動作状況が表示され、「このプラグインについて」のデバッグログにも記録されて、問題の報告に役立ちます";
 "Analytics Log" = "分析データの記録";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "Threads が収集する利用データとその内容を表示します。記録が端末の外に送られることはありません";
 "Welcome Screen" = "ようこそ画面";
@@ -397,8 +397,6 @@
 "What's New" = "新機能";
 "See what's new in this version" = "このバージョンの新機能を見る";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ の新機能";
-"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "「リンクをコピー」で作られる threads.com/share/ の短縮リンクを通常の投稿リンクに置き換え、共有者の情報を残しません";
-"Sponsored posts mixed into the feed itself are hidden too" = "フィードに混ざったスポンサー投稿も非表示にします";
 "Updated to the latest version" = "最新バージョンにアップデートしました";
 "Get Started" = "はじめる";
 
@@ -569,7 +567,7 @@
 "Muted Rules" = "ミュートルール";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "キーワード、@アカウント、/正規表現/ のルールと、それぞれのミュート期間";
 "Authors already read, so they don't have to be read again after reinstalling" = "読み込み済みの作成者情報。再インストール後に読み込み直す必要がありません";
-"Export your settings to a file, and import it after reinstalling or on another device." = "設定をファイルに書き出し、再インストール後や別のデバイスで読み込めます。ミュートルールと作成者情報は既存のものに追加されます。作成者情報の保存期間は最大 21 日（地域がない場合は 1 日）で、期限切れのものは読み込まれないため、再インストールの直前にもう一度書き出してください。";
+"Export your settings to a file, and import it after reinstalling or on another device." = "設定をファイルに書き出し、再インストール後や別のデバイスで読み込めます。ミュートルールと作成者情報は既存のものに追加されます。作成者情報の保存期間は最大 60 日（地域がない場合は 7 日）で、期限切れのものは読み込まれないため、再インストールの直前にもう一度書き出してください。";
 
 /* Saved files */
 "Tap: playing music" = "タップ：音楽を再生";
@@ -655,3 +653,37 @@
 "Right before or after Time, the two are shown together" = "時刻の直前・直後にあるときは、まとめて表示されます";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "項目をタップするとオン／オフ、≡ をドラッグすると順番を変更できます。相対時間だけをオンにすると、Threads 本来の表示になります。";
 "After a change, reopen Threads to apply it to every post." = "変更後に Threads を開き直すと、すべての投稿に反映されます。";
+"Debug Log" = "デバッグログ";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "デバッグログはまだありません。「詳細設定」でデバッグ表示をオンにし、問題を再現してから、ここで共有してください。";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "%ld 行、%@。デバッグ表示、作成者情報の診断、デバイス情報を含みます。共有するまで端末の外に出ることはありません。";
+"Debug log cleared" = "デバッグログを消去しました";
+"Font" = "フォント";
+"System Font" = "システムフォント";
+"Search Fonts" = "フォントを検索";
+"Imported Fonts" = "読み込んだフォント";
+"iOS Fonts" = "iOS のフォント";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "キーボードやシステムメニューなど iOS が描画する部分はシステムフォントのままです。";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = ".ttf、.otf、.ttc ファイルに対応。太字を太字のまま表示するには、同じファミリーのすべてのウェイト（Regular や Bold など）を読み込んでください。可変フォントは 1 ファイルで全ウェイトを含みます。";
+"Every conversation on Threads starts here. 0123456789" = "Threads のすべての会話はここから始まります。0123456789";
+"Display Name" = "表示名";
+"Import Font Files…" = "フォントファイルを読み込む…";
+"Restart Threads to Apply?" = "Threads を再起動して適用しますか？";
+"Threads closes; the new font is used when you open it again." = "Threads が終了し、次回起動時に新しいフォントが使われます。";
+"Restart Now" = "今すぐ再起動";
+"%ld files couldn't be added. They may not be fonts." = "%ld 個のファイルを追加できませんでした。フォントではない可能性があります。";
+"Added %@" = "%@ を追加しました";
+"Text Size" = "文字サイズ";
+"Larger text may be cut off in some places." = "文字を大きくすると、一部の場所で切れて表示されることがあります。";
+"Close Threads to Apply" = "Threads を閉じて適用";
+"Rename" = "名前を変更";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "読み込んだフォントは、名前が同じでも別々に保存されます。長押しで地域版の選択、名前の変更、削除ができます。";
+"Outline" = "枠線";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "情報を角丸の枠で囲みます。オフのときは投稿時刻と同じグレーの文字で表示します。";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Threads の文字に iOS のフォントや自分で読み込んだフォントを使えます。文字サイズも変更できます";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "読み込みがより速く安定し、最大 60 日間保存されます。枠線もオフにできるようになりました";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "投稿者情報の枠線がフォントと合わない場合は、「投稿者情報」で「枠線」をオフにできます。";
+"This hour's reading quota is used up, resumes in %ld min" = "この1時間の読み込み上限に達しました。%ld 分後に再開します";
+"Today's reading quota is used up, resumes in about %ld h" = "今日の読み込み上限に達しました。約 %ld 時間後に再開します";
+"Paused after several failed reads in a row, resumes in %ld min" = "読み込みが続けて失敗したため一時停止中。%ld 分後に再開します";
+"Now also in Russian and Arabic" = "ロシア語とアラビア語に対応しました";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "デバッグ表示がファイルにも保存され、「このプラグインについて」から共有して問題を報告できます";

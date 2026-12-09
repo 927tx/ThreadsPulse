@@ -192,12 +192,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "켜기: 이름 아래 줄에 전체를 표시합니다\n끄기: 이름 옆에 표시하며, 공간이 부족하면 줄이거나 숨깁니다";
 "Read Status & Cache" = "읽기 상태 및 캐시";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "캐시 수와 읽기 상태를 확인하거나 캐시를 지울 수 있습니다";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Threads의 제한을 피하기 위해 작성자 정보를 한 명씩 읽고 최대 21일 동안 캐시하며, 필요하면 1시간 동안 자동으로 멈춥니다. 레이아웃 변경은 스크롤할 때 적용됩니다.";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Threads의 제한을 피하기 위해 작성자 정보를 한 명씩 읽고 최대 60일 동안 캐시하며, 필요하면 1시간 동안 자동으로 멈춥니다. 레이아웃 변경은 스크롤할 때 적용됩니다.";
 
 /* - 동작 안내 */
 "Not shared" = "공유 안 함";
 "%lu authors · %lu countries or regions" = "작성자 %lu명 · 국가/지역 %lu곳";
-"Counts the authors currently cached (kept for up to 21 days)." = "현재 캐시된 작성자를 기준으로 합니다(최대 21일 보관).";
+"Counts the authors currently cached (kept for up to 60 days)." = "현재 캐시된 작성자를 기준으로 합니다(최대 60일 보관).";
 "No author info yet. Browse the feed and it will appear here." = "아직 작성자 정보가 없습니다. 피드를 둘러보면 여기에 표시됩니다.";
 "Tap an author to open their profile." = "작성자를 탭하면 프로필을 엽니다.";
 "User ID" = "사용자 ID";
@@ -333,7 +333,7 @@
 /* - 설정 항목 */
 "Advanced" = "고급";
 "Debug Hints" = "디버그 안내";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "기능이 제대로 작동하지 않을 때 켜면 각 기능의 작동 상태가 표시되어 문제를 알리는 데 도움이 됩니다";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "기능이 제대로 작동하지 않을 때 켜면 각 기능의 작동 상태가 표시되고 정보의 디버그 로그에도 기록되어 문제를 알리는 데 도움이 됩니다";
 "Analytics Log" = "분석 데이터 기록";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "Threads가 수집하는 사용 기록과 그 내용을 보여 줍니다. 기록은 기기 밖으로 나가지 않습니다";
 "Welcome Screen" = "환영 화면";
@@ -397,8 +397,6 @@
 "What's New" = "새로운 기능";
 "See what's new in this version" = "이 버전의 새로운 기능 보기";
 "What's New in ThreadsPulse %@" = "ThreadsPulse %@ 새로운 기능";
-"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "'링크 복사'로 만들어지는 threads.com/share/ 단축 링크를 일반 게시물 링크로 바꿔 공유한 사람 정보를 남기지 않습니다";
-"Sponsored posts mixed into the feed itself are hidden too" = "피드에 섞여 나오는 스폰서 게시물도 숨깁니다";
 "Updated to the latest version" = "최신 버전으로 업데이트되었습니다";
 "Get Started" = "시작하기";
 
@@ -569,7 +567,7 @@
 "Muted Rules" = "숨김 규칙";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "키워드, @계정, /정규식/ 규칙과 각각의 숨김 기간";
 "Authors already read, so they don't have to be read again after reinstalling" = "이미 읽은 작성자 정보. 다시 설치한 후 다시 읽을 필요가 없습니다";
-"Export your settings to a file, and import it after reinstalling or on another device." = "설정을 파일로 내보내고, 다시 설치한 후나 다른 기기에서 가져올 수 있습니다. 숨김 규칙과 작성자 정보는 기존 항목에 추가됩니다. 작성자 정보는 최대 21일(지역이 없으면 1일) 동안 보관되며 만료된 항목은 가져오지 않으므로, 다시 설치하기 직전에 한 번 더 내보내세요.";
+"Export your settings to a file, and import it after reinstalling or on another device." = "설정을 파일로 내보내고, 다시 설치한 후나 다른 기기에서 가져올 수 있습니다. 숨김 규칙과 작성자 정보는 기존 항목에 추가됩니다. 작성자 정보는 최대 60일(지역이 없으면 7일) 동안 보관되며 만료된 항목은 가져오지 않으므로, 다시 설치하기 직전에 한 번 더 내보내세요.";
 
 /* Saved files */
 "Tap: playing music" = "탭: 음악 재생";
@@ -655,3 +653,37 @@
 "Right before or after Time, the two are shown together" = "시간 바로 앞이나 뒤에 있으면 함께 표시됩니다";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "항목을 탭하면 켜거나 끄고, ≡를 드래그하면 순서를 바꿀 수 있습니다. 상대 시간만 켜면 Threads 원래 시간이 표시됩니다.";
 "After a change, reopen Threads to apply it to every post." = "변경 후 Threads를 다시 열면 모든 게시물에 적용됩니다.";
+"Debug Log" = "디버그 로그";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "아직 디버그 로그가 없습니다. 고급에서 디버그 안내를 켜고 문제를 재현한 뒤 여기에서 공유하세요.";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "%ld줄, %@. 디버그 안내, 작성자 정보 진단, 기기 정보가 포함됩니다. 공유하기 전에는 기기 밖으로 나가지 않습니다.";
+"Debug log cleared" = "디버그 로그를 지웠습니다";
+"Font" = "글꼴";
+"System Font" = "시스템 글꼴";
+"Search Fonts" = "글꼴 검색";
+"Imported Fonts" = "가져온 글꼴";
+"iOS Fonts" = "iOS 글꼴";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "키보드나 시스템 메뉴처럼 iOS가 그리는 부분은 시스템 글꼴을 유지합니다.";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = ".ttf, .otf, .ttc 파일을 지원합니다. 굵은 글자가 굵게 유지되도록 같은 글꼴 패밀리의 모든 굵기(Regular, Bold 등)를 가져오세요. 가변 글꼴은 파일 하나에 모든 굵기가 들어 있습니다.";
+"Every conversation on Threads starts here. 0123456789" = "Threads의 모든 대화는 여기서 시작됩니다. 0123456789";
+"Display Name" = "표시 이름";
+"Import Font Files…" = "글꼴 파일 가져오기…";
+"Restart Threads to Apply?" = "Threads를 다시 시작해 적용할까요?";
+"Threads closes; the new font is used when you open it again." = "Threads가 종료되며, 다시 열면 새 글꼴이 사용됩니다.";
+"Restart Now" = "지금 다시 시작";
+"%ld files couldn't be added. They may not be fonts." = "파일 %ld개를 추가하지 못했습니다. 글꼴 파일이 아닐 수 있습니다.";
+"Added %@" = "%@ 추가됨";
+"Text Size" = "글자 크기";
+"Larger text may be cut off in some places." = "글자를 크게 하면 일부 위치에서 잘릴 수 있습니다.";
+"Close Threads to Apply" = "Threads를 닫고 적용";
+"Rename" = "이름 변경";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "가져온 글꼴은 이름이 같아도 각각 따로 저장됩니다. 길게 눌러 지역 버전을 고르거나 이름을 변경하거나 삭제할 수 있습니다.";
+"Outline" = "테두리";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "정보 주위에 둥근 테두리를 그립니다. 끄면 게시 시간처럼 회색 글자로 표시됩니다.";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Threads의 글자에 iOS 글꼴이나 직접 가져온 글꼴을 사용할 수 있고 글자 크기도 바꿀 수 있습니다";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "더 빠르고 안정적으로 읽어 오며 최대 60일간 보관됩니다. 이제 테두리를 끌 수 있습니다";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "작성자 정보의 테두리가 글꼴과 어울리지 않으면 '작성자 정보'에서 '테두리'를 끌 수 있습니다.";
+"This hour's reading quota is used up, resumes in %ld min" = "이번 시간의 읽기 한도를 모두 사용했습니다. %ld분 후 다시 시작합니다";
+"Today's reading quota is used up, resumes in about %ld h" = "오늘의 읽기 한도를 모두 사용했습니다. 약 %ld시간 후 다시 시작합니다";
+"Paused after several failed reads in a row, resumes in %ld min" = "읽기가 연속으로 실패해 일시 중지했습니다. %ld분 후 다시 시작합니다";
+"Now also in Russian and Arabic" = "러시아어와 아랍어를 지원합니다";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "디버그 안내가 파일로도 저장되어 '정보'에서 공유해 문제를 보고할 수 있습니다";

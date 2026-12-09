@@ -1,0 +1,689 @@
+/* Common */
+
+/* - Settings */
+"Done" = "Готово";
+"Ask" = "Спрашивать";
+
+/* - Prompts */
+"Copy" = "Копировать";
+"Close" = "Закрыть";
+"Download" = "Скачать";
+"Cancel" = "Отмена";
+"Open" = "Открыть";
+
+/* Settings Home & Theme */
+
+"Theme" = "Тема";
+"Language" = "Язык";
+"Follow System" = "Как в системе";
+"Running · %ld features on" = "Работает · включено функций: %ld";
+"Ads blocked today" = "Рекламы заблокировано сегодня";
+"Posts hidden today" = "Постов скрыто сегодня";
+"Coral" = "Коралл";
+"Ocean" = "Океан";
+"Mint" = "Мята";
+"Lavender" = "Лаванда";
+"Sakura" = "Сакура";
+"Amber" = "Янтарь";
+
+/* Ads & Privacy */
+
+/* - Settings */
+"Ads & Privacy" = "Реклама и конфиденциальность";
+"Turning ad blocking on or off takes effect after refreshing the feed or restarting the app." = "Включение или отключение блокировки рекламы вступает в силу после обновления ленты или перезапуска приложения.";
+"Block Ads" = "Блокировать рекламу";
+"Hide sponsored posts in the feed and between replies" = "Скрывать рекламные посты в ленте и между ответами";
+"Block Screenshot Detection" = "Блокировать обнаружение скриншотов";
+"Threads won't know when you take a screenshot or record the screen" = "Threads не узнает, что вы сделали скриншот или запись экрана";
+"Block Analytics" = "Блокировать аналитику";
+"Stop Threads from sending usage data such as what you view, how long you stay and what you tap. Recommendations may become less accurate" = "Запрещает отправку данных об использовании: просмотры, время и нажатия; рекомендации могут стать менее точными";
+"Remove URL Tracking" = "Удалять отслеживание из ссылок";
+"Automatically strip xmt, igshid, utm_* and more when copying, sharing or opening links" = "Автоматически удаляет параметры отслеживания (xmt, igshid, utm_* и др.) при копировании, отправке и открытии ссылок";
+"Hide Buttons in Screenshots" = "Скрывать кнопки на скриншотах";
+"ThreadsPulse buttons don't appear in screenshots or screen recordings" = "Кнопки ThreadsPulse не попадают на скриншоты и записи экрана";
+
+/* - Prompts */
+"Blocked an ad request" = "Рекламный запрос заблокирован";
+"Dropped sponsored items" = "Рекламные элементы удалены";
+"Hid a sponsored post" = "Рекламный пост скрыт";
+"Blocked ad insertion" = "Вставка рекламы заблокирована";
+"Cleaned tracking from copied link" = "Отслеживание удалено из скопированной ссылки";
+"Screenshot detection blocked" = "Обнаружение скриншота заблокировано";
+
+/* Media Download */
+
+/* - Settings */
+"Media Download" = "Загрузка медиа";
+"Download Options" = "Параметры загрузки";
+"Video Downloads" = "Загрузка видео";
+"Photo Downloads" = "Загрузка фото";
+"Download Button" = "Кнопка загрузки";
+"Only on Post Pages" = "Только на странице поста";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "Скрывает кнопку загрузки в ленте и в профилях; она появляется, когда вы открываете пост";
+"Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "Нажмите, чтобы скачать все фото и видео; удерживайте, чтобы скачать только фото или только видео";
+"Save to \"Threads\" Album" = "Сохранять в альбом «Threads»";
+"Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "Загрузки также добавляются в альбом «Threads». При первом использовании нужен «Полный доступ» к Фото";
+"Video Quality" = "Качество видео";
+"Highest" = "Наивысшее";
+"Highest downloads videos at up to 1080p; some videos are converted on the device, which takes a few seconds. 720p is the fastest and needs no conversion." = "Наивысшее: до 1080p; некоторые видео конвертируются несколько секунд\n720p: скачивается напрямую, быстрее всего";
+"Video Format" = "Формат видео";
+"Keep HDR" = "Сохранять HDR";
+"Compatible" = "Совместимый";
+"Keep HDR preserves the original brightness and color. Compatible converts to H.264 (SDR), suited to sharing on LINE, Windows or older devices." = "Сохранять HDR: исходная яркость и цвета\nСовместимый: конвертация в H.264 (SDR)";
+"Download Original Size" = "Фото в исходном размере";
+"Retrieves the highest resolution from the web version. If unavailable, the standard size is downloaded." = "Берёт максимальное разрешение из веб-версии или стандартный размер, если оно недоступно";
+"Download Original Profile Pictures" = "Аватары в исходном размере";
+"To save, long-press a profile picture on a profile, or view it full screen and tap ↓ in the bottom-right corner." = "Чтобы сохранить, удерживайте аватар в профиле или нажмите ↓ внизу справа в полноэкранном режиме";
+
+/* - Prompts */
+"Photo %ld" = "Фото %ld";
+"Video %ld" = "Видео %ld";
+"Photos %ld–%ld" = "Фото %ld–%ld";
+"Videos %ld–%ld" = "Видео %ld–%ld";
+"Saved" = "Сохранено";
+"Failed" = "Ошибка";
+"Waiting" = "Ожидание";
+"%ld items done" = "Готово: %ld";
+"%ld failed" = "Ошибок: %ld";
+"%ld more posts waiting" = "Ещё постов в очереди: %ld";
+"Cancel Download" = "Отменить загрузку";
+"Cancel All" = "Отменить все";
+"Added to download queue" = "Добавлено в очередь загрузки";
+"Choose video quality" = "Выберите качество видео";
+"Highest (%@)" = "Наивысшее (%@)";
+"720p (faster)" = "720p (быстрее)";
+"Waiting for downloads…" = "Ожидание загрузок…";
+"Downloading…" = "Загрузка…";
+"Photos access needed to add to the Threads album" = "Для добавления в альбом Threads нужен доступ к Фото";
+"Photos access denied — choose where to save" = "Доступ к Фото запрещён — выберите, куда сохранить";
+"Download failed, please try again later" = "Не удалось скачать, повторите попытку позже";
+"Saved %ld, failed %ld" = "Сохранено: %ld, ошибок: %ld";
+"Saved to Photos" = "Сохранено в Фото";
+"Saved %ld items to Photos" = "Сохранено в Фото: %ld";
+"Video stream" = "Видео";
+"Audio stream" = "Аудио";
+"Merging video and audio…" = "Объединение видео и аудио…";
+"Converting video…" = "Конвертация видео…";
+"Paused — continues when you return to Threads" = "Пауза — продолжится, когда вы вернётесь в Threads";
+"No download link found. Play the video for a moment, then try again." = "Ссылка для загрузки не найдена. Включите видео на пару секунд и повторите попытку.";
+"Download button added" = "Кнопка загрузки добавлена";
+"Found %ld of %ld items" = "Найдено %ld из %ld";
+"Getting original photos…" = "Получение оригиналов фото…";
+"No media found" = "Медиа не найдены";
+"%ld items skipped (no download link)" = "Пропущено (нет ссылки для загрузки): %ld";
+"Download All Media" = "Скачать все медиа";
+"Download Images Only" = "Скачать только фото";
+"Download Videos Only" = "Скачать только видео";
+"No image found" = "Изображение не найдено";
+"Download This Image" = "Скачать это фото";
+"Download All Images in Post" = "Скачать все фото из поста";
+"Download This Video" = "Скачать это видео";
+"Download All Videos in Post" = "Скачать все видео из поста";
+"No video found" = "Видео не найдено";
+"Getting original photo…" = "Получение оригинала фото…";
+"Save Profile Picture" = "Сохранить аватар";
+
+/* Player */
+
+/* - Settings */
+"Player" = "Плеер";
+"Videos play at the selected speed, and return to it after you release a long-press 2x." = "Видео воспроизводятся с выбранной скоростью и возвращаются к ней после отпускания ускорения 2x по удержанию.";
+"Disable Autoplay" = "Отключить автовоспроизведение";
+"Videos in the feed won't play until you tap them" = "Видео в ленте не запускаются сами; они начинаются по нажатию";
+"Default Playback Speed" = "Скорость воспроизведения";
+
+/* - Prompts */
+"Playback allowed" = "Воспроизведение разрешено";
+"Autoplay blocked" = "Автовоспроизведение заблокировано";
+"Tap: no video player found" = "Нажатие: видеоплеер не найден";
+"Tap: replaying video" = "Нажатие: повтор видео";
+"Tap: video is playing" = "Нажатие: видео воспроизводится";
+"Tap: video still not playing" = "Нажатие: видео всё ещё не воспроизводится";
+
+/* Home Feed */
+
+/* - Settings */
+"Home Feed" = "Главная лента";
+"With everything here turned on, new posts only load after you fully close and reopen Threads." = "Если всё выше включено, новые посты загружаются только после полного закрытия и повторного открытия Threads.";
+"Keep Feed Position" = "Сохранять позицию в ленте";
+"Coming back from the background won't refresh the home feed, jump to the top or switch tabs" = "При возврате из фона главная лента не обновляется, не прокручивается вверх и не переключает вкладки";
+"Keep For" = "Сохранять";
+"10 min" = "10 мин";
+"30 min" = "30 мин";
+"No Limit" = "Без ограничений";
+"Come back within this time to keep your place; after that, the feed refreshes as usual" = "Вернитесь в течение этого времени, чтобы сохранить позицию; после этого лента обновится как обычно";
+"Disable Pull to Refresh" = "Отключить обновление свайпом";
+"Pulling down at the top of the home feed won't refresh it, and the feed stops at the top without bouncing" = "Свайп вниз в начале главной ленты не обновляет её и не вызывает отскок";
+"Mute Refresh Sound" = "Без звука обновления";
+"No sound when the home feed refreshes, even if Threads turns its own sound setting back on" = "Без звука при обновлении главной ленты, даже если Threads снова включит свой звук";
+"When Tapping the Home Tab" = "При нажатии на вкладку «Главная»";
+"Don't Scroll to Top" = "Не прокручивать вверх";
+"When you're scrolled down the home feed, tapping the Home tab won't jump back to the top, so you stay where you were" = "Нажатие на вкладку «Главная» сохраняет текущую позицию вместо прокрутки вверх";
+"Don't Refresh" = "Не обновлять";
+"When you're already at the top of the home feed, tapping the Home tab won't refresh or load new posts" = "В начале главной ленты нажатие на вкладку «Главная» не обновляет её и не загружает новые посты";
+
+/* - Prompts */
+"Feed position kept" = "Позиция в ленте сохранена";
+"Scroll to top blocked" = "Прокрутка вверх заблокирована";
+"Home tab refresh blocked" = "Обновление по вкладке «Главная» заблокировано";
+"Pull to refresh blocked" = "Обновление свайпом заблокировано";
+
+/* Author Info */
+
+/* - Settings */
+"Author Info" = "Об авторе";
+"Show Author Info" = "Показывать информацию об авторе";
+"Shows details from the author's \"About this profile\" with their name in the feed." = "Показывает сведения из «Об этом профиле» рядом с именем автора в ленте";
+"Location Stats" = "Статистика по странам";
+"See which countries and regions the authors you've read are from." = "Из каких стран и регионов авторы, которых вы читали";
+"Read Automatically" = "Загружать автоматически";
+"Location" = "Местоположение";
+"The country or region where the account is based, shown with its flag. Shows \"Not shared\" if the author keeps it private." = "Страна или регион аккаунта с флагом; «Не указано», если скрыто";
+"Join Date" = "Дата регистрации";
+"The month the account joined Threads." = "Месяц, когда аккаунт зарегистрировался в Threads";
+"Join Number" = "Номер регистрации";
+"Shows which user number the account was when it joined, such as #7,551,963 or 100M+." = "Порядковый номер аккаунта в Threads, например #7,551,963 или 100M+";
+"New Account Badge" = "Значок нового аккаунта";
+"Marks accounts that joined within the last 2 months." = "Отмечает аккаунты, созданные за последние 2 месяца";
+"Default Name Badge" = "Значок стандартного имени";
+"Marks accounts that never changed the username Threads assigned at sign-up, such as camel.253044. This doesn't mean the account is fake." = "Отмечает аккаунты со случайным именем пользователя с момента регистрации (например, camel.253044); это не значит, что аккаунт фейковый";
+"Layout" = "Расположение";
+"Show on Its Own Line" = "Отдельной строкой";
+"Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "Вкл.: отдельной строкой под именем, полностью\nВыкл.: рядом с именем, сокращается или скрывается при нехватке места";
+"Read Status & Cache" = "Статус загрузки и кэш";
+"See how many authors are cached and whether reading is paused, or clear the cache." = "Размер кэша и статус загрузки, очистка кэша";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Чтобы избежать ограничений Threads, авторы загружаются по одному и хранятся в кэше до 60 дней; при необходимости загрузка приостанавливается на 1 час. Изменения расположения применяются по мере прокрутки.";
+
+/* - Prompts */
+"Not shared" = "Не указано";
+"%lu authors · %lu countries or regions" = "Авторов: %lu · стран и регионов: %lu";
+"Counts the authors currently cached (kept for up to 60 days)." = "Учитываются авторы, находящиеся в кэше (хранятся до 60 дней).";
+"No author info yet. Browse the feed and it will appear here." = "Информации об авторах пока нет. Полистайте ленту, и она появится здесь.";
+"Tap an author to open their profile." = "Нажмите на автора, чтобы открыть его профиль.";
+"User ID" = "ID пользователя";
+"Default Name" = "Стандартное имя";
+"NEW" = "НОВЫЙ";
+"%lu authors cached · %lu read since launch" = "В кэше: %lu · загружено с запуска: %lu";
+"Paused by rate limit protection, resumes in %ld min" = "Пауза из-за защиты от лимитов, возобновится через %ld мин";
+"Reading normally" = "Загрузка идёт нормально";
+"Resume Now" = "Возобновить сейчас";
+"Clear Cache" = "Очистить кэш";
+"Cache cleared" = "Кэш очищен";
+"Open anyone's \"About this profile\" once to start showing author info." = "Откройте «Об этом профиле» у любого пользователя, чтобы начать показывать информацию об авторах.";
+"Threads asked to slow down. Author info paused for 1 hour." = "Threads попросил снизить частоту запросов. Загрузка информации об авторах приостановлена на 1 час.";
+
+/* Hidden Items */
+
+/* - Settings */
+"Hidden Items" = "Скрытые элементы";
+"Suggested Content" = "Рекомендуемый контент";
+"Interface Buttons" = "Кнопки интерфейса";
+"Suggested Accounts" = "Рекомендуемые аккаунты";
+"Hide \"Suggested for you\" in the feed & on profiles" = "Скрывать «Рекомендации для вас» в ленте и в профилях";
+"Search Suggestions" = "Рекомендации в поиске";
+"Hide \"Suggested to follow\" on the search page" = "Скрывать «Рекомендуем подписаться» на странице поиска";
+"Follow Suggestion Pop-ups" = "Всплывающие рекомендации подписок";
+"Stop \"Follow suggestions\" from popping up automatically" = "Не показывать автоматически «Рекомендации подписок»";
+"Instagram Connections Pop-ups" = "Всплывающие контакты из Instagram";
+"Stop \"Follow your Instagram connections\" from popping up automatically" = "Не показывать автоматически «Подпишитесь на контакты из Instagram»";
+"Post Interest Prompts" = "Вопросы об интересе к постам";
+"Stop asking if you're interested in posts" = "Не спрашивать, интересны ли вам посты";
+"Search Button" = "Кнопка поиска";
+"Hide the search button on profiles" = "Скрывать кнопку поиска в профилях";
+"Instagram Button" = "Кнопка Instagram";
+"Hide the Instagram button on profiles" = "Скрывать кнопку Instagram в профилях";
+
+/* - Prompts */
+"Follow suggestions hidden" = "Рекомендации подписок скрыты";
+
+/* Links */
+
+/* - Settings */
+"Links" = "Ссылки";
+"Auto-open reads the clipboard directly. If iOS asks to allow pasting every time, go to Settings › Threads › Paste from Other Apps and choose Allow." = "Автооткрытие читает буфер обмена напрямую. Если iOS каждый раз спрашивает разрешение на вставку, откройте Настройки › Threads › Вставка из других приложений и выберите «Разрешить».";
+"Detect Copied Links" = "Распознавать скопированные ссылки";
+"When you come back or switch accounts, detect a copied Threads link and open it" = "При возврате в приложение или смене аккаунта находить скопированную ссылку Threads и открывать её";
+"When a Link Is Found" = "Когда ссылка найдена";
+"Auto-open" = "Открывать сразу";
+"Prompt Position" = "Положение подсказки";
+"Top" = "Сверху";
+"Middle" = "Посередине";
+"Bottom" = "Снизу";
+"Open Links in External Browser" = "Открывать ссылки во внешнем браузере";
+"Links in posts and bios open in Safari (or your default browser) instead of the in-app browser. Threads links still open in the app" = "Ссылки в постах и био открываются в Safari или браузере по умолчанию; ссылки Threads по-прежнему открываются в приложении";
+
+/* - Prompts */
+"Opened link from clipboard" = "Открыта ссылка из буфера обмена";
+"The copied link isn't a Threads link" = "Скопированная ссылка не ведёт на Threads";
+"Link copied" = "Ссылка скопирована";
+"Account switched" = "Аккаунт переключён";
+
+/* Messages */
+
+/* - Settings */
+"Messages" = "Сообщения";
+"Hide Seen Status" = "Скрывать «Просмотрено»";
+"Viewing messages won't notify the other person. To show \"Seen\" normally in a specific chat, tap the eye icon at the top right of that chat." = "Собеседник не узнает, что вы прочитали сообщения. Чтобы показывать «Просмотрено» в конкретном чате, нажмите значок глаза вверху справа";
+"Show Seen When You Reply" = "Показывать «Просмотрено» при ответе";
+"Let the other person see \"Seen\" once you reply" = "Вкл.: собеседник видит «Просмотрено» только после вашего ответа\nВыкл.: собеседник не видит «Просмотрено» даже после ответа";
+"Reset Chats" = "Сбросить чаты";
+"Chats where you tapped the eye to show \"Seen\" go back to hiding it" = "Во всех чатах, где «Просмотрено» включено значком глаза, оно снова будет скрыто";
+"Hide Typing Status" = "Скрывать набор текста";
+"The other person won't see \"typing…\" while you write a message" = "Собеседник не увидит индикатор набора (…), пока вы пишете сообщение";
+"Keep Unsent Messages" = "Сохранять отозванные сообщения";
+"When someone unsends a message, it stays in your chat marked \"Unsent\"" = "Если собеседник отзовёт сообщение, оно останется в чате с пометкой «Отозвано»";
+"No chats set to show Seen" = "Нет чатов с включённым «Просмотрено»";
+"%lu chats will hide \"Seen\" again" = "Чатов, где «Просмотрено» снова будет скрыто: %lu";
+"All chats hide Seen" = "Во всех чатах «Просмотрено» теперь скрыто";
+
+/* - Prompts */
+"Seen sent" = "«Просмотрено» отправлено";
+"Seen status blocked" = "«Просмотрено» заблокировано";
+"Seen sent first, message follows" = "Сначала отправлено «Просмотрено», затем сообщение";
+"This chat shows Seen" = "В этом чате «Просмотрено» показывается";
+"This chat hides Seen" = "В этом чате «Просмотрено» скрыто";
+"Seen for This Chat" = "«Просмотрено» в этом чате";
+"Couldn't find this chat" = "Не удалось найти этот чат";
+"Typing status blocked" = "Индикатор набора заблокирован";
+"Unsent" = "Отозвано";
+"Unsent message kept" = "Отозванное сообщение сохранено";
+
+/* Interface & Interactions */
+
+/* - Settings */
+"Interface & Interactions" = "Интерфейс и взаимодействие";
+"3h" = "3 ч";
+"Example: %@" = "Пример: %@";
+"Like Confirmation" = "Подтверждение лайка";
+"Ask before a like is sent, to prevent accidental taps. Removing a like won't ask." = "Запрашивает подтверждение перед лайком; при снятии лайка не спрашивает";
+"Post Time Format" = "Формат времени поста";
+"Keep Tab Bar Visible" = "Не скрывать панель вкладок";
+"Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "Нижняя панель вкладок не скрывается при прокрутке";
+"Skip Launch Animation" = "Пропускать анимацию запуска";
+"Hide the Threads logo animation when the app opens" = "Скрывать анимацию логотипа Threads при открытии приложения";
+"Copy Profile Info" = "Копирование данных профиля";
+"On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "В профиле удерживайте имя, имя пользователя, био или аватар, чтобы скопировать данные";
+"Long-Press Home Tab for Settings" = "Настройки по удержанию «Главной»";
+"Long-pressing the Home tab at the bottom opens ThreadsPulse settings instead" = "Удержание вкладки «Главная» внизу открывает настройки ThreadsPulse";
+
+/* - Prompts */
+"Like confirmation shown" = "Показано подтверждение лайка";
+"Like this post?" = "Поставить лайк?";
+"Like" = "Нравится";
+"Copied" = "Скопировано";
+"Copy Name" = "Копировать имя";
+"Copy Username" = "Копировать имя пользователя";
+"Copy Bio" = "Копировать био";
+"Long-press tab" = "Удержание вкладки";
+"feature is off" = "функция выключена";
+"Home tab" = "вкладка «Главная»";
+"not the Home tab" = "не вкладка «Главная»";
+
+/* Backup */
+
+"Backup" = "Резервная копия";
+"Export Settings" = "Экспорт настроек";
+"Import Settings" = "Импорт настроек";
+"Export failed" = "Не удалось экспортировать";
+"Invalid settings file" = "Недопустимый файл настроек";
+"Imported %ld settings" = "Импортировано настроек: %ld";
+
+/* Advanced */
+
+/* - Settings */
+"Advanced" = "Дополнительно";
+"Debug Hints" = "Отладочные подсказки";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "Включите, если функция работает неправильно; подсказки показывают состояние функций, сохраняются в журнал отладки в разделе «О приложении» и помогают сообщить о проблеме";
+"Analytics Log" = "Журнал аналитики";
+"Shows the usage data Threads collects and what it contains. The log never leaves your device" = "Показывает, какие данные об использовании собирает Threads и что в них. Журнал не покидает устройство";
+"Welcome Screen" = "Экран приветствия";
+"See how to open ThreadsPulse settings again" = "Как снова открыть настройки ThreadsPulse";
+"Keeps you signed in and app group data working after re-signing. Only active on re-signed apps; takes effect after reopening Threads" = "Сохраняет вход и данные после переподписи; работает только в переподписанных приложениях, после изменений нужно перезапустить Threads";
+"No analytics recorded yet" = "Аналитика пока не записана";
+
+/* - Prompts */
+"Diagnostics" = "Диагностика";
+"Top Events" = "Частые события";
+"Block Analytics: On" = "Блокировка аналитики: вкл.";
+"Block Analytics: Off" = "Блокировка аналитики: выкл.";
+"Nothing below was sent" = "Ничего из этого не было отправлено";
+"Everything below was sent" = "Всё это было отправлено";
+"%lu events while using the app (%lu types)" = "Событий за время использования: %lu (типов: %lu)";
+"…and %lu more types" = "…и ещё типов: %lu";
+"Unknown" = "Неизвестно";
+"%@ times" = "Раз: %@";
+"Recent Events" = "Последние события";
+"Latest one of each type" = "Последнее событие каждого типа";
+"Contains your user ID and post IDs. Check before sharing." = "Содержит ваш ID пользователя и ID постов. Проверьте перед отправкой.";
+"Sideload Compatibility Fix" = "Совместимость с сайдлоадом";
+"Last session" = "Прошлый сеанс";
+"Analytics blocked last session" = "Аналитики заблокировано в прошлом сеансе";
+
+/* Donate & About */
+
+"Donate" = "Поддержать";
+"Your support keeps ThreadsPulse updated. Thank you!" = "Ваша поддержка помогает обновлять ThreadsPulse. Спасибо!";
+"Buy Me a Coffee" = "Угостить кофе";
+"Support ThreadsPulse on Ko-fi" = "Поддержать ThreadsPulse на Ko-fi";
+"About" = "О приложении";
+"Version" = "Версия";
+"Environment" = "Окружение";
+"Copy All Info" = "Скопировать всё";
+"Source Code on GitHub" = "Исходный код на GitHub";
+"Report a Problem" = "Сообщить на GitHub";
+"Author Info draws on lee-su-threads (MIT)" = "«Об авторе» основано на lee-su-threads (MIT)";
+"Threads Version" = "Версия Threads";
+"Bundle ID" = "Bundle ID";
+"Device" = "Устройство";
+"iOS Version" = "Версия iOS";
+"Reset All Settings" = "Сбросить все настройки";
+"Reset All Settings?" = "Сбросить все настройки?";
+"Reset" = "Сбросить";
+
+/* Welcome Screen */
+
+"How to Open Settings" = "Как открыть настройки ThreadsPulse";
+"From Threads Settings" = "Из настроек Threads";
+"Open Threads settings, then tap “Pulse” at the top right" = "Откройте настройки Threads и нажмите «Pulse» вверху справа";
+"Three-Finger Long Press" = "Удержание тремя пальцами";
+"Press anywhere with three fingers for 1 second" = "Удерживайте три пальца в любом месте 1 секунду";
+"Long-Press the Home Tab" = "Удержание вкладки «Главная»";
+"Long-press the Home tab at the bottom" = "Удерживайте вкладку «Главная» внизу";
+"You can see this screen again under Advanced" = "Этот экран можно снова открыть в настройках ThreadsPulse в разделе «Дополнительно»";
+"Open ThreadsPulse Settings" = "Открыть настройки ThreadsPulse";
+"Maybe Later" = "Позже";
+"Welcome to ThreadsPulse" = "Добро пожаловать в ThreadsPulse";
+"ThreadsPulse is installed and running" = "ThreadsPulse установлен и работает";
+"What's New" = "Что нового";
+"See what's new in this version" = "Что нового в этой версии";
+"What's New in ThreadsPulse %@" = "Что нового в ThreadsPulse %@";
+"Updated to the latest version" = "Обновлено до последней версии";
+"Get Started" = "Начать";
+
+/* Updates */
+"Check for Updates Automatically" = "Автоматически проверять обновления";
+"Checks GitHub once a day and lets you know when a new version is out" = "Раз в день проверяет GitHub и сообщает о выходе новой версии";
+"Check for Updates" = "Проверить обновления";
+"Checking for updates…" = "Проверка обновлений…";
+"Couldn't check for updates. Try again later." = "Не удалось проверить обновления. Повторите попытку позже.";
+"You're on the latest version" = "У вас последняя версия";
+"ThreadsPulse %@ Is Available" = "Доступен ThreadsPulse %@";
+"You're on %@" = "Ваша версия: %@";
+"Skip This Version" = "Пропустить эту версию";
+"Later" = "Позже";
+
+/* Download manager */
+"Download Manager" = "Менеджер загрузок";
+"Keep Copies in ThreadsPulse" = "Хранить копии в ThreadsPulse";
+"Downloaded files are also kept here, so you can preview, share or save them again. Uses storage on your iPhone." = "Скачанные файлы также хранятся здесь, чтобы их можно было просмотреть, отправить или сохранить снова. Занимает место на iPhone";
+"Downloading" = "Загружается";
+"Queue" = "Очередь";
+"Paused" = "Приостановлено";
+"Library" = "Библиотека";
+"Off" = "Выкл.";
+"Pause Queue" = "Приостановить очередь";
+"Resume Queue" = "Возобновить очередь";
+"Reorder Queue" = "Изменить порядок";
+"Retry All Failed" = "Повторить все неудачные";
+"Retry Failed Items" = "Повторить неудачные";
+"Retry" = "Повторить";
+"Download Again" = "Скачать снова";
+"Open Post" = "Открыть пост";
+"Delete Record" = "Удалить запись";
+"Remove from Queue" = "Убрать из очереди";
+"Clear History" = "Очистить историю";
+"Clear History?" = "Очистить историю?";
+"Files kept in the Library are deleted too. Photos is not affected." = "Файлы в Библиотеке тоже будут удалены. Фото не затрагиваются";
+"Clear" = "Очистить";
+"Delete" = "Удалить";
+"Delete All Files" = "Удалить все файлы";
+"Delete All Files?" = "Удалить все файлы?";
+"Download history stays. Photos is not affected." = "История загрузок сохранится. Фото не затрагиваются";
+"Cancelled" = "Отменено";
+"No downloads yet" = "Загрузок пока нет";
+"Downloads appear here, including failed ones you can retry." = "Здесь появятся загрузки, включая неудачные, которые можно повторить";
+"No files yet" = "Файлов пока нет";
+"Turn on Keep Copies to save files here as you download." = "Включите «Хранить копии», чтобы сохранять сюда файлы при загрузке";
+"The queue is paused. The current download finishes first." = "Очередь приостановлена. Текущая загрузка будет завершена.";
+"Download links can expire after a few days. If retrying fails, open the post and download it again." = "Ссылки для загрузки могут истечь через несколько дней. Если повтор не помогает, откройте пост и скачайте снова.";
+"Added to queue (paused)" = "Добавлено в очередь (на паузе)";
+"%ld items · %@" = "Файлов: %ld · %@";
+"1 photo" = "1 фото";
+"%ld photos" = "Фото: %ld";
+"1 video" = "1 видео";
+"%ld videos" = "Видео: %ld";
+"Post %@" = "Пост %@";
+"Profile Picture" = "Аватар";
+"Yesterday" = "Вчера";
+"Share" = "Поделиться";
+"Save to Photos" = "Сохранить в Фото";
+"%ld in queue" = "В очереди: %ld";
+"Waiting to convert…" = "Ожидание конвертации…";
+"Today" = "Сегодня";
+"%@ total" = "Всего %@";
+"Video conversion finished (%ld saved)" = "Конвертация видео завершена (сохранено: %ld)";
+"History Retention" = "Хранение истории";
+"Unlimited" = "Без ограничений";
+"50 Items" = "50 записей";
+"100 Items" = "100 записей";
+"30 Days" = "30 дней";
+"Automatically cleans oldest download history, thumbnails & copies kept in ThreadsPulse. Never deletes files saved in Photos." = "Старая история, миниатюры и копии в Библиотеке удаляются автоматически. Файлы в Фото никогда не удаляются";
+"Content Filters" = "Фильтры контента";
+"Hide New Accounts" = "Скрывать новые аккаунты";
+"Hide feed posts from accounts joined within the last 2 months (requires Author Info)" = "Скрывать в главной ленте посты аккаунтов, созданных за последние 2 месяца (нужна функция «Об авторе»)";
+"Muted Keywords" = "Скрытые слова";
+"Muted keywords saved" = "Скрытые слова сохранены";
+"Download Thread" = "Скачать ветку";
+"Queued %lu media items from thread" = "Добавлено в очередь из ветки: %lu";
+"Open Profile" = "Открыть профиль";
+"%lu found" = "Найдено: %lu";
+"Stop and Download Found Items" = "Остановить и скачать найденное";
+"Thread Download Button" = "Кнопка загрузки ветки";
+"Adds a button to the top-right of a thread page. Tap it to collect every photo and video in the thread, replies included, and download them. Progress shows under the top bar; tap the button or the progress label while working to stop or cancel. Long-press the button to open the download manager." = "Добавляет кнопку в правый верхний угол страницы ветки. Нажмите её, чтобы собрать и скачать все фото и видео из ветки, включая ответы. Прогресс отображается под верхней панелью; во время работы нажмите кнопку или индикатор прогресса, чтобы остановить или отменить. Удерживайте кнопку, чтобы открыть менеджер загрузок";
+"Show" = "Показать";
+"1 post hidden" = "Скрыт 1 пост";
+"New account" = "Новый аккаунт";
+"Keyword \"%@\"" = "Слово «%@»";
+"Cleared %@ of cache" = "Очищено кэша: %@";
+"Frees space used by images and videos. Your login and settings are kept" = "Освобождает место, занятое изображениями и видео. Вход и настройки сохраняются";
+"Threads closes, and the cache is cleared when you open it again." = "Threads закроется. Откройте его снова, чтобы завершить очистку.";
+"Clear and Close" = "Очистить и закрыть";
+"Clear %@ of Cache?" = "Очистить %@ кэша?";
+"Search settings" = "Поиск по настройкам";
+"Search Results" = "Результаты поиска";
+"No matching settings" = "Подходящих настроек нет";
+"Search @author or post code" = "Поиск по @автору или коду поста";
+"All" = "Все";
+"Videos" = "Видео";
+"Photos" = "Фото";
+"Copy Post Link" = "Копировать ссылку на пост";
+"Post link copied" = "Ссылка на пост скопирована";
+"Share Kept Files" = "Поделиться сохранёнными файлами";
+"Reset Hit Counts" = "Сбросить счётчики срабатываний";
+"Clear All Rules" = "Удалить все правила";
+"Clear All Rules?" = "Удалить все правила?";
+"No muted rules yet.\nTap + to add a keyword, @username, or /regex/." = "Правил скрытия пока нет.\nНажмите +, чтобы добавить слово, @имя_пользователя или /regex/.";
+"Add Muted Rule" = "Добавить правило скрытия";
+"Supports plain keywords, @username to mute an author, or /regex/ patterns. Separate several with commas to add them at once." = "Поддерживаются обычные слова, @имя_пользователя для скрытия автора и шаблоны /regex/. Чтобы добавить несколько сразу, разделите их запятыми.";
+"e.g. giveaway, @spammer, /promo\\d+/" = "например: розыгрыш, @spammer, /promo\\d+/";
+"Add" = "Добавить";
+"Keyword" = "Слово";
+"Author" = "Автор";
+"Regex" = "Regex";
+"%@ · %ld hits" = "%@ · срабатываний: %ld";
+"Muted %@" = "Скрыто: %@";
+"Organize Albums by @Author" = "Альбомы по @автору";
+"Create a separate Photos album for each @author instead of a single \"Threads\" album." = "Создавать в Фото отдельный альбом для каждого @автора вместо одного альбома «Threads»";
+"Select Text" = "Выбрать текст";
+"Copy All" = "Копировать всё";
+"Quick Translate" = "Быстрый перевод";
+"Copy Text" = "Копировать текст";
+"Mute %@" = "Скрыть %@";
+"Mute Keyword…" = "Скрыть по слову…";
+"Enter a keyword from this post to mute:" = "Введите слово из этого поста, чтобы скрывать такие посты";
+"Keyword or /regex/" = "Слово или /regex/";
+"Post Text" = "Текст поста";
+"This post has no text" = "В этом посте нет текста";
+"Regex Examples" = "Примеры regex";
+"Tap an example to add it. A regex goes between two slashes; | means \"or\"." = "Нажмите на пример, чтобы добавить его. Regex записывается между двумя косыми чертами; | означает «или».";
+"/giveaway|free gift|DM me/" = "/розыгрыш|бесплатно|пиши в лс/";
+"Any one of these words (| means \"or\")" = "Любое из этих слов (| означает «или»)";
+"/DM.{0,5}(earn|income)/" = "/DM.{0,5}(earn|income)/";
+"\"DM\" followed within 5 characters by \"earn\" or \"income\"" = "«DM», а в пределах 5 символов после него — «earn» или «income»";
+"/(LINE|WhatsApp)\\s*ID/" = "/(LINE|WhatsApp)\\s*ID/";
+"\"LINE ID\" or \"WhatsApp ID\", with or without a space" = "«LINE ID» или «WhatsApp ID», с пробелом или без";
+"/save\\s*\\d+/" = "/скидка\\s*\\d+/";
+"\"save\" followed by a number, e.g. \"save 50\", \"save50\"" = "«скидка» и затем число, например «скидка 50», «скидка50»";
+"/https?:\\/\\/\\S+/" = "/https?:\\/\\/\\S+/";
+"Posts that contain a link" = "Посты со ссылкой";
+"Already added" = "Уже добавлено";
+"Invalid regex: %@" = "Недопустимый regex: %@";
+"Hide feed posts and replies containing these words, from these @authors or matching /regex/ patterns" = "Скрывать посты и ответы в ленте, содержащие эти слова, от этих @авторов или подходящие под шаблоны /regex/";
+"%lu rules" = "Правил: %lu";
+"None" = "Нет";
+"Mute Permanently" = "Скрыть навсегда";
+"Mute for 24 Hours" = "Скрыть на 24 часа";
+"Mute for 7 Days" = "Скрыть на 7 дней";
+"%ld min left" = "Осталось %ld мин";
+"%ld h left" = "Осталось %ld ч";
+"%ld d left" = "Осталось %ld дн.";
+"Hidden today: %ld" = "Скрыто сегодня: %ld";
+"Today %ld posts were hidden, most often for %@." = "Сегодня скрыто постов: %ld, чаще всего по причине: %@.";
+"Today %ld posts were hidden." = "Сегодня скрыто постов: %ld.";
+"Join the Telegram Group" = "Вступить в группу Telegram";
+"New" = "Новое";
+"Show This Post" = "Показать этот пост";
+"Mute for 24 Hours Only" = "Скрыть только на 24 часа";
+"%@ is now muted for 24 hours" = "%@ скрыто на 24 часа";
+"Manage Muted Rules" = "Управление правилами скрытия";
+"Delete This Rule" = "Удалить это правило";
+"Rule deleted. Other posts it hid come back when the feed refreshes." = "Правило удалено. Другие скрытые им посты вернутся после обновления ленты.";
+"Long-press for photos only, videos only, the post text or the download manager" = "Удерживайте для выбора: только фото, только видео, текст поста или менеджер загрузок";
+"Tap to download the whole thread. Long-press for the download manager" = "Нажмите, чтобы скачать всю ветку. Удерживайте, чтобы открыть менеджер загрузок";
+"Long-press “⋯” to select, translate, copy or mute the post text" = "Удерживайте «⋯», чтобы выделить, перевести, скопировать или скрыть текст поста";
+"%ld muted rules" = "Правил скрытия: %ld";
+"%ld authors" = "Авторов: %ld";
+"Also Include When Exporting" = "Также включать при экспорте";
+"Muted Rules" = "Правила скрытия";
+"Keywords, @authors and /regex/ rules, with how long each is muted" = "Слова, @авторы и правила /regex/ со сроком скрытия каждого";
+"Authors already read, so they don't have to be read again after reinstalling" = "Уже загруженные авторы, чтобы не загружать их заново после переустановки";
+"Export your settings to a file, and import it after reinstalling or on another device." = "Экспортируйте настройки в файл и импортируйте его после переустановки или на другом устройстве. Правила скрытия и авторы добавляются к уже имеющимся. Информация об авторах хранится до 60 дней (7 дней для авторов без местоположения), более старые записи не импортируются, поэтому экспортируйте незадолго до переустановки.";
+
+/* Saved files */
+"Tap: playing music" = "Нажатие: воспроизведение музыки";
+"Disable Music Autoplay" = "Отключить автовоспроизведение музыки";
+"Music added to posts won't play by itself; tap the music to play it" = "Музыка в постах не запускается сама; нажмите на неё, чтобы воспроизвести";
+"Show Video Time" = "Показывать время видео";
+"Shows the current time and length above the progress bar of a video" = "Показывает текущее время и длительность над полосой прогресса видео";
+"Time Style" = "Стиль времени";
+"Left" = "Слева";
+"Right" = "Справа";
+"Remaining" = "Оставшееся";
+"Split" = "По краям";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "Слева / Справа: 0:12 / 1:30 с выбранной стороны\nОставшееся: -1:18 справа\nПо краям: 0:12 слева, 1:30 справа";
+"Music autoplay blocked" = "Автовоспроизведение музыки заблокировано";
+"Save Cover Photo" = "Сохранить обложку";
+"Cover Photo" = "Обложка";
+"Files are named from the post's author, time and code. The name shows in Photos info and when you share or export" = "Файлы называются по автору, времени и коду поста. Имя видно в сведениях в Фото, а также при отправке и экспорте";
+"File Name Format" = "Формат имени файла";
+"Preview" = "Предпросмотр";
+"Parts" = "Части";
+"Separator" = "Разделитель";
+"Date Format" = "Формат даты";
+"Tap a part to turn it on or off, and drag ≡ to change the order." = "Нажмите на часть, чтобы включить или выключить её; перетащите ≡, чтобы изменить порядок.";
+"@Author" = "@Автор";
+"Post Date" = "Дата поста";
+"Post Time" = "Время поста";
+"Post Code" = "Код поста";
+"Number" = "Номер";
+"Country" = "Страна";
+"\"Threads\"" = "«Threads»";
+"Only when a post has more than one file" = "Только если в посте больше одного файла";
+"Only when Author Info has already read it" = "Только если «Об авторе» уже загрузило данные";
+"Space" = "Пробел";
+"Reset to Default" = "Сбросить по умолчанию";
+"Taiwan" = "Тайвань";
+"Saved Files" = "Сохранённые файлы";
+"Warn About Duplicates" = "Предупреждать о повторах";
+"Before downloading a post that's already in the download history, ask whether to download it again" = "Перед загрузкой поста, который уже есть в истории, спрашивать, скачать ли его снова";
+"Name Files From Post" = "Называть файлы по посту";
+"Use Post Time as Date" = "Дата файла по времени поста";
+"Photos and videos are dated when the post was published, so they sort by post time in Photos" = "Фото и видео получают дату публикации поста и сортируются в Фото по времени поста";
+"Already Downloaded" = "Уже скачано";
+"This post is already in the download queue." = "Этот пост уже в очереди загрузки.";
+"You downloaded this post on %@." = "Вы скачали этот пост %@.";
+"Open Download Manager" = "Открыть менеджер загрузок";
+
+/* Clear cache page */
+"Temporary Files" = "Временные файлы";
+"Network Cache" = "Сетевой кэш";
+"ThreadsPulse Download Leftovers" = "Остатки загрузок ThreadsPulse";
+"Image Cache" = "Кэш изображений";
+"Video Cache" = "Кэш видео";
+"Other Threads Cache" = "Прочий кэш Threads";
+"Files Threads leaves behind while opening and sharing" = "Файлы, которые Threads оставляет при открытии и отправке";
+"Server responses Threads has saved" = "Сохранённые Threads ответы сервера";
+"Left over from downloads and conversions. Files kept in the download manager aren't touched" = "Остались после загрузок и конвертации. Файлы в менеджере загрузок не затрагиваются";
+"Profile pictures and photos you've viewed" = "Просмотренные аватары и фото";
+"Videos and audio you've played" = "Воспроизведённые видео и аудио";
+"Feed data and other files Threads keeps" = "Данные ленты и другие файлы Threads";
+"%@ selected" = "Выбрано: %@";
+"Measuring…" = "Подсчёт…";
+"%@ in total" = "Всего: %@";
+"Cleared Right Away" = "Очищается сразу";
+"Cleared After Reopening Threads" = "Очищается после перезапуска Threads";
+"Good to Know" = "Полезно знать";
+"Temporary files and download leftovers can't be cleared while a download is in progress." = "Временные файлы и остатки загрузок нельзя очистить, пока идёт загрузка.";
+"Threads is using these while it runs, so it closes and finishes clearing them the next time you open it." = "Threads использует эти файлы во время работы, поэтому приложение закроется и завершит очистку при следующем открытии.";
+"Your login, settings, drafts and download history aren't cleared." = "Вход, настройки, черновики и история загрузок не удаляются.";
+"Right after clearing, images and videos load a little slower while Threads downloads them again." = "Сразу после очистки изображения и видео загружаются чуть медленнее, пока Threads скачивает их заново.";
+"Clear %@" = "Очистить %@";
+"Copy Folder List" = "Копировать список папок";
+
+/* Post time format */
+"Relative Time" = "Относительное время";
+"Weekday" = "День недели";
+"Date" = "Дата";
+"Time" = "Время";
+"Year" = "Год";
+"Never" = "Никогда";
+"Earlier Years" = "Прошлые годы";
+"Always" = "Всегда";
+"Threads' own time, like 3h" = "Собственное время Threads, например 3 ч";
+"Right before or after Time, the two are shown together" = "Если стоит рядом со «Временем», они показываются вместе";
+"Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "Нажмите на часть, чтобы включить или выключить её; перетащите ≡, чтобы изменить порядок. Если включено только «Относительное время», Threads показывает своё время.";
+"After a change, reopen Threads to apply it to every post." = "После изменения перезапустите Threads, чтобы оно применилось ко всем постам.";
+"Debug Log" = "Журнал отладки";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "Журнала отладки пока нет. Включите отладочные подсказки в разделе «Дополнительно», воспроизведите проблему и вернитесь сюда, чтобы поделиться им.";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "Строк: %ld, %@. Содержит отладочные подсказки, диагностику сведений об авторах и данные устройства. Журнал не покидает устройство, пока вы им не поделитесь.";
+"Debug log cleared" = "Журнал отладки очищен";
+"Font" = "Шрифт";
+"System Font" = "Системный шрифт";
+"Search Fonts" = "Поиск шрифтов";
+"Imported Fonts" = "Импортированные шрифты";
+"iOS Fonts" = "Шрифты iOS";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "Части, которые рисует iOS (клавиатура, системные меню), остаются системным шрифтом.";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "Поддерживаются файлы .ttf, .otf и .ttc. Импортируйте все начертания семейства (например, Regular и Bold), чтобы жирный текст оставался жирным; вариативный шрифт содержит все начертания в одном файле.";
+"Every conversation on Threads starts here. 0123456789" = "Каждый разговор в Threads начинается здесь. 0123456789";
+"Display Name" = "Отображаемое имя";
+"Import Font Files…" = "Импортировать файлы шрифтов…";
+"Restart Threads to Apply?" = "Перезапустить Threads, чтобы применить?";
+"Threads closes; the new font is used when you open it again." = "Threads закроется; новый шрифт будет использован при следующем запуске.";
+"Restart Now" = "Перезапустить";
+"%ld files couldn't be added. They may not be fonts." = "Не удалось добавить файлов: %ld. Возможно, это не шрифты.";
+"Added %@" = "Добавлено: %@";
+"Text Size" = "Размер текста";
+"Larger text may be cut off in some places." = "Крупный текст может обрезаться в некоторых местах.";
+"Close Threads to Apply" = "Закрыть Threads, чтобы применить";
+"Rename" = "Переименовать";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "Каждый импорт хранится отдельно, даже если у шрифтов одинаковые названия. Нажмите и удерживайте, чтобы выбрать региональный вариант, переименовать или удалить.";
+"Outline" = "Рамка";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "Обводит информацию скруглённой рамкой. Если выключено — простой серый текст, как время публикации.";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Системный шрифт iOS или собственный импортированный шрифт для текста в Threads, а также размер текста";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "Загружается быстрее и надёжнее, хранится до 60 дней; рамку теперь можно отключить";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "Если рамка «Об авторе» не подходит к шрифту, выключите «Рамку» в разделе «Об авторе».";
+"This hour's reading quota is used up, resumes in %ld min" = "Лимит запросов на этот час исчерпан, возобновится через %ld мин";
+"Today's reading quota is used up, resumes in about %ld h" = "Дневной лимит запросов исчерпан, возобновится примерно через %ld ч";
+"Paused after several failed reads in a row, resumes in %ld min" = "Приостановлено после нескольких неудачных запросов подряд, возобновится через %ld мин";
+"Now also in Russian and Arabic" = "Добавлены русский и арабский языки";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "Отладочные подсказки также сохраняются в файл в разделе «О приложении», чтобы им можно было поделиться при сообщении о проблеме";

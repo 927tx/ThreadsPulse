@@ -21,6 +21,9 @@ extern void (^TPAuthorOpenProfile)(NSString *username);    // set by the tweak: 
 + (void)log:(NSString *)line;
 
 + (NSTimeInterval)pausedRemaining;
+// Why it is paused: @"hour" / @"day" (the tweak's own request quota), @"errors" (failed reads in a
+// row) or @"limit" (Threads asked to slow down); nil when not paused.
++ (NSString *)pausedKind;
 + (void)resume;
 + (void)clearCache;
 // For settings backup: the cached authors that were read successfully and haven't expired,

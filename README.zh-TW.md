@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.34.0**
+Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.35.0**
 
 不需要越獄：用 GitHub Actions 就能編譯出注入好的 Threads IPA，再用自己的簽名工具安裝。
 
@@ -50,6 +50,7 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.34.0
 | | 新帳號標記 | 最近 2 個月內加入的帳號顯示綠色「新」標籤 |
 | | 預設名稱標記 | 從未修改註冊時系統自動給的帳號名稱（例如 camel.253044）的帳號，顯示灰色「預設名稱」標籤；這不代表是假帳號 |
 | | 另起一行顯示 | 在名稱下方多留一行，資訊一律完整顯示；關閉時改放在名稱旁，空間不足會精簡或隱藏（預設開啟） |
+| | 外框 | 在資訊外加上圓角外框；關閉時改為跟發文時間一樣的灰色文字，放在名稱旁時以「·」隔開（預設開啟；若與「字體」選的字體不協調可關閉） |
 | 隱藏項目：推薦內容 | 推薦帳號 | 隱藏動態與個人檔案頁面的「為你推薦」 |
 | | 追蹤建議 | 隱藏搜尋頁面的「追蹤建議」 |
 | | 追蹤對象建議 | 避免自動跳出「追蹤對象建議」 |
@@ -69,13 +70,14 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.34.0
 | | 防止訊息收回 | 對方收回訊息時，訊息會保留在聊天室並標示「已收回」（預設關閉） |
 | 介面與互動 | 按讚確認 | 點愛心時會先顯示確認提示，收回時不會詢問 |
 | | 串文時間格式 | 自訂組合：相對時間、星期、日期、時間可各自開關並拖曳排序，可選分隔符號、年份顯示方式、星期簡寫或全名與是否顯示秒，並有即時預覽（例如 `3 小時 · 11月27日 15:59`） |
+| | 字體 | Threads 的文字改用 iOS 內建字體，或匯入自己的 .ttf / .otf / .ttc 檔，粗細對應到字體家族中最接近的字重（支援可變字體）。每次匯入分開保存，名稱相同的字體（例如多個 PingFang）也能同時保留；長按可選地區版本（TC / HK / SC）、重新命名或刪除。同一頁可調整文字大小（80%–130%）。重新啟動 Threads 後生效 |
 | | 固定底部標籤列 | 滑動時底部標籤列不會自動隱藏 |
 | | 略過開啟動畫 | 開啟 App 時不顯示 Threads 標誌動畫（預設關閉） |
 | | 複製個人檔案資訊 | 在個人檔案長按姓名、用戶名稱、個人簡介或大頭貼，即可複製相關資訊 |
 | | 串文內容選單 | 長按串文右上角「⋯」，或從下載按鈕選單選「串文內容」：選取文字、快速翻譯、複製全文、屏蔽作者或關鍵字；引用的串文會讀取被引用者的內容 |
 | | 長按首頁標籤開啟設定 | 長按底部的首頁標籤時，改為開啟 ThreadsPulse 設定（預設開啟） |
 | 備份 | 匯出／匯入設定 | 將設定、屏蔽規則與已讀取的作者資訊匯出成 JSON 檔，重新安裝或換手機後再匯入；可自行選擇是否包含屏蔽規則與作者資訊，匯入時會與現有的合併，不會覆蓋 |
-| 進階 | 除錯提示 | 功能異常時開啟，畫面會顯示各功能的運作狀態，方便回報問題 |
+| 進階 | 除錯提示 | 功能異常時開啟，畫面會顯示各功能的運作狀態，並記錄在「關於」的除錯紀錄，方便回報問題 |
 | | 清除快取 | 依類型（暫存檔、網路快取、下載暫存、圖片、影片、其他）列出大小並可勾選；暫存檔與下載暫存立即清除，其餘在 Threads 重新開啟後清除；iOS 系統資料夾、傳送中的訊息媒體與帳號資料一律不動，登入、設定、草稿與下載紀錄不受影響 |
 | | 分析回傳紀錄 | 顯示 Threads 收集的使用紀錄與內容：事件排行與每種事件最新一筆的內容，可複製；紀錄不會離開你的手機 |
 | | 歡迎畫面 | 再看一次開啟插件設定的方法 |
@@ -87,9 +89,9 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.34.0
 
 **主題色**：在設定主頁最上方的插件資訊卡裡，點色點即可切換（珊瑚／海洋／薄荷／薰衣草／櫻花／琥珀），只改變插件按鈕與設定頁的顏色。
 
-**語言**：同一張資訊卡裡可選「跟隨系統」、English、繁體中文、简体中文、日本語、한국어或 Tiếng Việt，插件自己的文字立即切換，不影響 Threads 本身。
+**語言**：同一張資訊卡裡可選「跟隨系統」、English、繁體中文、简体中文、日本語、한국어、Tiếng Việt、Русский 或 العربية，插件自己的文字立即切換，不影響 Threads 本身。
 
-**關於**（主頁「備份／進階」卡片最下面一行，旁邊直接顯示版本號）：顯示插件版本、Threads 版本、Bundle ID、機型與 iOS 版本（含建置編號），可一鍵複製全部資訊；另有「檢查更新」、GitHub 原始碼連結，以及「在 GitHub 回報問題」，會開啟 GitHub 新 issue 並自動填入這些資訊。「重設所有設定」在這一頁最下方。
+**關於**（主頁「備份／進階」卡片最下面一行，旁邊直接顯示版本號）：顯示插件版本、Threads 版本、Bundle ID、機型與 iOS 版本（含建置編號），可一鍵複製全部資訊；「除錯紀錄」可分享開啟除錯提示後記下的紀錄檔（含作者資訊診斷與裝置資訊；閃退原因不論有沒有開除錯提示都會記下；超過約 1 MB 會只保留最近的部分）或清除；另有「檢查更新」、GitHub 原始碼連結，以及「在 GitHub 回報問題」，會開啟 GitHub 新 issue 並自動填入這些資訊。「重設所有設定」在這一頁最下方。
 
 **搜尋設定**：設定主頁最上方的搜尋欄，可直接搜尋所有設定項目。
 
@@ -251,9 +253,9 @@ ThreadsPulse/
 ## 語系
 
 - 程式裡一律用 `TPL(@"English text")`，**英文原文就是 key**；找不到翻譯時直接顯示英文。
-- 內建語言：英文（`en`）、繁體中文（`zh-Hant`）、簡體中文（`zh-Hans`）、日文（`ja`）、韓文（`ko`）、越南文（`vi`）。預設跟隨系統語言（其他語言顯示英文），也可在設定頁最上方的「語言」指定。
+- 內建語言：英文（`en`）、繁體中文（`zh-Hant`）、簡體中文（`zh-Hans`）、日文（`ja`）、韓文（`ko`）、越南文（`vi`）、俄文（`ru`）、阿拉伯文（`ar`）。預設跟隨系統語言（其他語言顯示英文），也可在設定頁最上方的「語言」指定。
 - 新增語言：複製 `en.lproj` 改名（例如 `fr.lproj`）並翻譯，到 `Info.plist` 的 `CFBundleLocalizations` 加上語言代碼，再把它加進語言選單（`TPSettingsViewController.m`）、`TPLocalization.m` 與 `TPPrefs.m` 的語言上限。
-- 簡體中文、日文、韓文、越南文的翻譯歡迎母語使用者協助修正。
+- 簡體中文、日文、韓文、越南文、俄文、阿拉伯文的翻譯歡迎母語使用者協助修正。
 
 ## 實作重點
 
@@ -284,7 +286,7 @@ ThreadsPulse/
 - **阻擋分析回傳**：使用紀錄在收集階段就丟掉（`-[FBAnalyticsCoreLogger _captureAnalyticsEvent:]`、`_captureAnalyticsEventForBatchUpload:`，`_shouldStreamEvent:` 回傳 NO）；之前已存著的紀錄上傳時，改用 Meta 自己的 `FBAnalyticsNoOpNetworkConfigurator` 取代 `IGAnalyticsNetworkConfigurator`，不會發出網路要求。登入、發文、載入動態等正常 API 不經過這裡。
 - **分析回傳紀錄**：在 `_captureAnalyticsEvent:` 記下 `FBAnalyticsEvent` 的 `eventName` 次數，以及每種事件最新一筆的事件物件；開啟紀錄時才讀取 `eventPayload`。只存在記憶體，關閉 App 就清空。
 - **停用自動播放**：動態裡的影片滑進畫面時（`-[IGFNFVideoPlayer playWithReason:callsiteContext:]`，原因代碼 1），照常讓 Threads 走完播放流程，介面（包括聲音圖示）才會正常出現，但把底層的 `FNFPlayer` 按住：第一次 `play` 以音量 0 試播，讓 Threads 走到「開始播放」並顯示聲音圖示，接著在第一格暫停（`videoPlayerDidInitialPlay:`）；之後的 `play` / `playWithContext:` 一律忽略。點一下影片（手指幾乎沒移動，所以滑動不算）才放開並讓 `FNFPlayer` 開始播放。其他原因（例如全螢幕）和不在動態裡的影片照常播放。開始播放後同一個播放器不再按住，直到它被停止。單支影片下載改成先從附近的資料物件找網址，沒播放過的影片也能下載。
-- **作者資訊**：呼叫 Threads 自己的 `BKSharedAsyncActionDataFetcher`，以 `com.bloks.www.text_post_app.about_this_profile_async_action` 取得「關於此個人檔案」，從回傳的 Bloks 版面中解析國家（`about_this_profile_country` 狀態）與「已加入」欄位。請求需要一個帶登入身分的 `BKObjectSet`：啟動時記下 `IGUserSession` 與 `PNPandoGraphQLService`，自行組成（含 `IGSessionContext`），首次嘗試若閃退會自動停用，改為借用 Threads 開啟 Bloks 頁面時建立的物件集。作者 ID 取自 `BCNFeedItemHeaderProfilePicture` 的 Swift `userPk`。速率限制保護：一次一位、間隔 1.5 秒、排隊上限 10、每次啟動最多 400 次；收到 429、`feedback_required`、spam 等回應時暫停 1 小時；有地點的結果快取 21 天，沒有的 1 天。另起一行顯示：在 `BCNFeedSectionController` 建立名稱列 cell 時記下列位置，於 `sizeForItemAtIndex:` 加上一行高度後重新排版。
+- **作者資訊**：呼叫 Threads 自己的 `BKSharedAsyncActionDataFetcher`，以 `com.bloks.www.text_post_app.about_this_profile_async_action` 取得「關於此個人檔案」，從回傳的 Bloks 版面中解析國家（`about_this_profile_country` 狀態）與「已加入」欄位。請求需要一個帶登入身分的 `BKObjectSet`：啟動時記下 `IGUserSession` 與 `PNPandoGraphQLService`，自行組成（含 `IGSessionContext`），首次嘗試若閃退會自動停用，改為借用 Threads 開啟 Bloks 頁面時建立的物件集。作者 ID 取自 `BCNFeedItemHeaderProfilePicture` 的 Swift `userPk`。速率限制保護：一次一位、間隔約 1 秒；用量跨啟動累計，每小時最多 450 次、每天 2000 次，用完暫停到額度重新計算；收到 429、`feedback_required`、spam 等回應時暫停 1 小時；連續失敗 3 / 4 / 5 次以上分別暫停 5 分鐘 / 15 分鐘 / 1 小時，「讀取狀態與快取」會顯示是哪一種暫停。有地點的結果快取 60 天，沒有的 7 天，過期後最多再沿用 90 天直到重新讀取完成。另起一行顯示：在 `BCNFeedSectionController` 建立名稱列 cell 時記下列位置，於 `sizeForItemAtIndex:` 加上一行高度後重新排版。
 - **隱藏追蹤對象建議**：`BCNUserRecommendationsViewController` 以彈出方式出現時攔截 `presentViewController:`；推入的頁面不受影響。
 - **隱藏 Instagram 聯繫對象**：以相同方式攔截 `BCNRecommendedAccountsViewController` 、`BCNFollowListPrefollowViewController` 與 `BCNPrefollowing` 畫面（「追蹤你的 Instagram 聯繫對象」）。
 - **停用音樂自動播放**：串文音樂由 `IGAudioPlayer`／`IGStatelessAudioPlayer` 播放。除非剛點選音樂列，否則攔下 `startPlaybackWith:`；點選後立即開啟喇叭（`setAudioEnabled:with:`）時，以原本的播放原因啟動被攔下的播放器。

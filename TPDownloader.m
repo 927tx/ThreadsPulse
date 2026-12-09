@@ -17,6 +17,7 @@
 
 #import "TPDownloadManager.h"
 #import "TPAuthorInfo.h"
+#import "TPLog.h"
 
 @interface TPDownloadJob : NSObject <NSURLSessionDownloadDelegate>
 - (instancetype)initWithItems:(NSArray<NSDictionary *> *)items;
@@ -301,6 +302,7 @@ static NSString *TPShort(id v) {
 }
 
 + (void)showReport:(NSString *)text {
+    TPLogWrite(@"report", text);
     dispatch_async(dispatch_get_main_queue(), ^{
         UIViewController *top = [self topViewController];
         UIAlertController *a = [UIAlertController alertControllerWithTitle:TPL(@"Diagnostics")

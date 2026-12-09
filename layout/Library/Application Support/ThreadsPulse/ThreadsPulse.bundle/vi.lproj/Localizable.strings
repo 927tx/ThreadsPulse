@@ -192,12 +192,12 @@
 "Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "Bật: hiện ở dòng riêng bên dưới tên, hiển thị đầy đủ\nTắt: hiện cạnh tên, rút gọn hoặc ẩn khi không đủ chỗ";
 "Read Status & Cache" = "Trạng thái đọc & bộ nhớ đệm";
 "See how many authors are cached and whether reading is paused, or clear the cache." = "Xem số lượng đã lưu đệm và trạng thái đọc, hoặc xóa bộ nhớ đệm";
-"To avoid limits from Threads, authors are read one at a time and cached for up to 21 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Để tránh bị Threads giới hạn, thông tin tác giả được đọc lần lượt và lưu đệm tối đa 21 ngày, tự động tạm dừng 1 giờ khi cần. Cài đặt bố cục sẽ được áp dụng khi bạn cuộn.";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "Để tránh bị Threads giới hạn, thông tin tác giả được đọc lần lượt và lưu đệm tối đa 60 ngày, tự động tạm dừng 1 giờ khi cần. Cài đặt bố cục sẽ được áp dụng khi bạn cuộn.";
 
 /* - Thông báo */
 "Not shared" = "Không chia sẻ";
 "%lu authors · %lu countries or regions" = "%lu tác giả · %lu quốc gia hoặc khu vực";
-"Counts the authors currently cached (kept for up to 21 days)." = "Thống kê các tác giả đang được lưu đệm (giữ tối đa 21 ngày).";
+"Counts the authors currently cached (kept for up to 60 days)." = "Thống kê các tác giả đang được lưu đệm (giữ tối đa 60 ngày).";
 "No author info yet. Browse the feed and it will appear here." = "Chưa có thông tin tác giả, lướt bảng tin là thông tin sẽ hiện ở đây.";
 "Tap an author to open their profile." = "Chạm vào tác giả để mở trang cá nhân của họ.";
 "User ID" = "ID người dùng";
@@ -333,7 +333,7 @@
 /* - Cài đặt */
 "Advanced" = "Nâng cao";
 "Debug Hints" = "Gợi ý gỡ lỗi";
-"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "Bật khi tính năng hoạt động bất thường, màn hình sẽ hiện trạng thái hoạt động của từng tính năng để tiện báo lỗi";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "Bật khi tính năng hoạt động bất thường, màn hình sẽ hiện trạng thái hoạt động của từng tính năng và lưu vào Nhật ký gỡ lỗi trong Giới thiệu để tiện báo lỗi";
 "Analytics Log" = "Nhật ký phân tích";
 "Shows the usage data Threads collects and what it contains. The log never leaves your device" = "Hiện nhật ký sử dụng mà Threads thu thập và nội dung của nó, nhật ký không rời khỏi điện thoại của bạn";
 "Welcome Screen" = "Màn hình chào mừng";
@@ -397,8 +397,6 @@
 "What's New" = "Tính năng mới";
 "See what's new in this version" = "Xem tính năng mới của phiên bản này";
 "What's New in ThreadsPulse %@" = "Tính năng mới của ThreadsPulse %@";
-"Short links from Copy Link (threads.com/share/…) become regular post links that don't tell who shared them" = "Liên kết rút gọn threads.com/share/… từ \"Sao chép liên kết\" được đổi thành liên kết bài viết thông thường, không còn cho biết ai đã chia sẻ";
-"Sponsored posts mixed into the feed itself are hidden too" = "Bài viết được tài trợ chen vào bảng tin cũng bị ẩn";
 "Updated to the latest version" = "Đã cập nhật lên phiên bản mới nhất";
 "Get Started" = "Bắt đầu";
 
@@ -569,7 +567,7 @@
 "Muted Rules" = "Quy tắc ẩn";
 "Keywords, @authors and /regex/ rules, with how long each is muted" = "Quy tắc từ khóa, @tài khoản và /biểu thức chính quy/, cùng thời hạn ẩn của từng quy tắc";
 "Authors already read, so they don't have to be read again after reinstalling" = "Các tác giả đã đọc, không cần đọc lại sau khi cài đặt lại";
-"Export your settings to a file, and import it after reinstalling or on another device." = "Xuất cài đặt thành tệp, sau khi cài lại hoặc đổi điện thoại thì nhập lại; quy tắc ẩn và thông tin tác giả sẽ được gộp với dữ liệu hiện có. Thông tin tác giả được giữ tối đa 21 ngày (nếu không có khu vực thì 1 ngày), thông tin hết hạn sẽ không được nhập, nên xuất lại một lần trước khi cài lại.";
+"Export your settings to a file, and import it after reinstalling or on another device." = "Xuất cài đặt thành tệp, sau khi cài lại hoặc đổi điện thoại thì nhập lại; quy tắc ẩn và thông tin tác giả sẽ được gộp với dữ liệu hiện có. Thông tin tác giả được giữ tối đa 60 ngày (nếu không có khu vực thì 7 ngày), thông tin hết hạn sẽ không được nhập, nên xuất lại một lần trước khi cài lại.";
 
 /* Tệp đã lưu */
 "Tap: playing music" = "Chạm: đang phát nhạc";
@@ -655,3 +653,37 @@
 "Right before or after Time, the two are shown together" = "Khi đứng ngay trước hoặc sau Giờ, cả hai sẽ được hiển thị cùng nhau";
 "Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "Chạm vào một mục để bật hoặc tắt, kéo ≡ để đổi thứ tự. Khi chỉ bật Thời gian tương đối, Threads sẽ hiển thị thời gian gốc.";
 "After a change, reopen Threads to apply it to every post." = "Sau khi thay đổi, hãy mở lại Threads để áp dụng cho mọi bài viết.";
+"Debug Log" = "Nhật ký gỡ lỗi";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "Chưa có nhật ký gỡ lỗi. Hãy bật Gợi ý gỡ lỗi trong Nâng cao, tái hiện sự cố rồi quay lại đây để chia sẻ.";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "%ld dòng, %@. Gồm gợi ý gỡ lỗi, chẩn đoán thông tin tác giả và thông tin thiết bị. Nhật ký chỉ rời khỏi máy khi bạn chia sẻ.";
+"Debug log cleared" = "Đã xóa nhật ký gỡ lỗi";
+"Font" = "Phông chữ";
+"System Font" = "Phông hệ thống";
+"Search Fonts" = "Tìm phông chữ";
+"Imported Fonts" = "Phông đã nhập";
+"iOS Fonts" = "Phông của iOS";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "Các phần do iOS vẽ, như bàn phím và menu hệ thống, vẫn dùng phông hệ thống.";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "Hỗ trợ tệp .ttf, .otf và .ttc. Hãy nhập mọi độ đậm của cùng một họ phông (như Regular và Bold) để chữ đậm vẫn đậm; phông biến thiên chứa mọi độ đậm trong một tệp.";
+"Every conversation on Threads starts here. 0123456789" = "Mọi cuộc trò chuyện trên Threads đều bắt đầu từ đây. 0123456789";
+"Display Name" = "Tên hiển thị";
+"Import Font Files…" = "Nhập tệp phông chữ…";
+"Restart Threads to Apply?" = "Khởi động lại Threads để áp dụng?";
+"Threads closes; the new font is used when you open it again." = "Threads sẽ đóng; phông mới được dùng khi bạn mở lại.";
+"Restart Now" = "Khởi động lại ngay";
+"%ld files couldn't be added. They may not be fonts." = "Không thể thêm %ld tệp. Có thể chúng không phải phông chữ.";
+"Added %@" = "Đã thêm %@";
+"Text Size" = "Cỡ chữ";
+"Larger text may be cut off in some places." = "Chữ lớn hơn có thể bị cắt ở một số chỗ.";
+"Close Threads to Apply" = "Đóng Threads để áp dụng";
+"Rename" = "Đổi tên";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "Mỗi lần nhập được lưu riêng, kể cả khi các phông trùng tên. Nhấn giữ để chọn phiên bản theo vùng, đổi tên hoặc xóa.";
+"Outline" = "Viền";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "Vẽ viền bo tròn quanh thông tin. Khi tắt, thông tin hiển thị bằng chữ xám như thời gian đăng.";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "Dùng phông chữ của iOS hoặc phông chữ bạn tự nhập cho chữ trong Threads, và chỉnh cỡ chữ";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "Tải nhanh và ổn định hơn, lưu tối đa 60 ngày; giờ có thể tắt viền";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "Nếu viền của Thông tin tác giả không hợp với phông chữ, hãy tắt Viền trong Thông tin tác giả.";
+"This hour's reading quota is used up, resumes in %ld min" = "Đã dùng hết hạn mức đọc của giờ này, tiếp tục sau %ld phút";
+"Today's reading quota is used up, resumes in about %ld h" = "Đã dùng hết hạn mức đọc hôm nay, tiếp tục sau khoảng %ld giờ";
+"Paused after several failed reads in a row, resumes in %ld min" = "Tạm dừng do đọc thất bại nhiều lần liên tiếp, tiếp tục sau %ld phút";
+"Now also in Russian and Arabic" = "Đã hỗ trợ thêm tiếng Nga và tiếng Ả Rập";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "Gợi ý gỡ lỗi cũng được lưu vào tệp trong Giới thiệu, sẵn sàng chia sẻ khi báo lỗi";

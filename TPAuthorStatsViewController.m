@@ -165,7 +165,7 @@ static NSString *const kHiddenGroup = @"␟hidden";
     return [NSString stringWithFormat:TPL(@"%lu authors · %lu countries or regions"), (unsigned long)_total, (unsigned long)countries];
 }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
-    return TPL(@"Counts the authors currently cached (kept for up to 21 days).");
+    return TPL(@"Counts the authors currently cached (kept for up to 60 days).");
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {

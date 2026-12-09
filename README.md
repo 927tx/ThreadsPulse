@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-An iOS tweak for Threads (`com.burbn.barcelona`). Current version: **1.34.0**
+An iOS tweak for Threads (`com.burbn.barcelona`). Current version: **1.35.0**
 
 No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using GitHub Actions, then install it with your own signing tool.
 
@@ -50,6 +50,7 @@ No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using
 | | New Account Badge | A green "NEW" tag on accounts that joined within the last 2 months |
 | | Default Name Badge | A gray "Default Name" tag on accounts that never changed the username Threads assigned at sign-up (such as camel.253044); it doesn't mean the account is fake |
 | | Show on Its Own Line | Adds a line under the name so the info always shows in full; when off, it sits next to the name and is shortened or hidden if there isn't enough room (on by default) |
+| | Outline | Draws a rounded outline around the info; when off, it's plain gray text like the post time, set apart by "·" when next to the name (on by default; turn it off if it doesn't suit the font you picked in Font) |
 | Hidden Items: Suggested Content | Suggested Accounts | Hide "Suggested for you" in the feed and on profiles |
 | | Search Suggestions | Hide "Suggested to follow" on the search page |
 | | Follow Suggestion Pop-ups | Stop "Follow suggestions" from popping up automatically |
@@ -69,13 +70,14 @@ No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using
 | | Keep Unsent Messages | When someone unsends a message, it stays in your chat marked "Unsent" (off by default) |
 | Interface & Interactions | Like Confirmation | Ask before a like is sent, to prevent accidental taps. Removing a like won't ask |
 | | Post Time Format | Build your own: turn relative time, weekday, date and time on or off and drag them into order, pick the separator, when to show the year, a short or full weekday and whether to show seconds, with a live preview (e.g. `3h · 27 Nov 15:59`) |
+| | Font | Use one of iOS's fonts or import your own .ttf / .otf / .ttc files for text in Threads; each weight maps to the closest one in the family (variable fonts supported). Each import is kept on its own, so fonts with the same name (like several "PingFang" fonts) can all be kept; touch and hold one to pick its regional variant (TC / HK / SC), rename or delete it. Text size can be set on the same page (80%–130%). Applies after restarting Threads |
 | | Keep Tab Bar Visible | Scrolling won't hide the tab bar at the bottom |
 | | Skip Launch Animation | Hides the Threads logo animation when the app opens (off by default) |
 | | Post Text Menu | Long-press "⋯" at the top-right of a post, or choose Post Text in the download button's menu: select text, quick-translate, copy, or mute the author or a keyword; for a quoted post it reads the quoted post |
 | | Copy Profile Info | On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio |
 | | Long-Press Home Tab for Settings | Long-pressing the Home tab at the bottom opens ThreadsPulse settings instead (on by default) |
 | Backup | Export / Import Settings | Export your settings, muted rules and the authors already read to a JSON file, and import it after reinstalling or on another device; choose whether to include muted rules and author info, which are merged with what you have on import |
-| Advanced | Debug Hints | Turn on when a feature stops working. Hints show which features are active, to help report problems |
+| Advanced | Debug Hints | Turn on when a feature stops working. Hints show which features are active and are saved to Debug Log in About, to help report problems |
 | | Clear Cache | Lists each kind of cache (temporary files, network cache, download leftovers, images, videos, other) with its size so you can pick what to clear. Temporary files and download leftovers clear right away; the rest clear after Threads reopens. iOS folders, media for messages being sent and per-account data are never touched. Your login, settings, drafts and download history are kept |
 | | Analytics Log | Shows the usage data Threads collects and what it contains: a ranking of events with plain-language descriptions and the latest payload of each, ready to copy. The log never leaves your device |
 | | Welcome Screen | See how to open ThreadsPulse settings again |
@@ -87,13 +89,13 @@ No jailbreak needed: build your own Threads IPA with ThreadsPulse injected using
 
 **Theme**: in the info card at the top of the settings page, tap a color dot to switch (Coral / Ocean / Mint / Lavender / Sakura / Amber). It only changes the color of ThreadsPulse buttons and settings.
 
-**Language**: in the same card, choose Follow System, English, 繁體中文, 简体中文, 日本語, 한국어 or Tiếng Việt. ThreadsPulse's own text switches right away; Threads itself is unaffected.
+**Language**: in the same card, choose Follow System, English, 繁體中文, 简体中文, 日本語, 한국어, Tiếng Việt, Русский or العربية. ThreadsPulse's own text switches right away; Threads itself is unaffected.
 
 **Search Settings**: the search bar at the top of the settings page finds any setting.
 
 **Discussion Group**: "Join the Telegram Group" at the bottom of the settings page, to report bugs, suggest features or chat with other users.
 
-**About** (last row of the Backup / Advanced card on the main page, with the version beside it): shows the ThreadsPulse version, Threads version, bundle ID, device model and iOS version with its build number, with Copy All Info, Check for Updates, a link to the source on GitHub, and Report on GitHub, which opens a new GitHub issue with this information filled in. Reset All Settings is at the bottom of this page.
+**About** (last row of the Backup / Advanced card on the main page, with the version beside it): shows the ThreadsPulse version, Threads version, bundle ID, device model and iOS version with its build number, with Copy All Info, Debug Log (share or clear the file Debug Hints are written to, with author info diagnostics and device details; crash reasons are kept even with Debug Hints off; past about 1 MB only the newest part is kept), Check for Updates, a link to the source on GitHub, and Report on GitHub, which opens a new GitHub issue with this information filled in. Reset All Settings is at the bottom of this page.
 
 **Settings**: tap **〰 Pulse** at the top-right of Threads' Settings page, long-press the Home tab at the bottom, or long-press anywhere with three fingers for 1 second. A welcome screen explains these the first time you open Threads.
 
@@ -251,9 +253,9 @@ ThreadsPulse/
 ## Localization
 
 - The code always uses `TPL(@"English text")`; **the English text is the key**, and it's shown as-is when no translation exists.
-- Included languages: English (`en`), Traditional Chinese (`zh-Hant`), Simplified Chinese (`zh-Hans`), Japanese (`ja`), Korean (`ko`) and Vietnamese (`vi`). By default the system language is used (anything else falls back to English); the Language row at the top of the settings can force one.
+- Included languages: English (`en`), Traditional Chinese (`zh-Hant`), Simplified Chinese (`zh-Hans`), Japanese (`ja`), Korean (`ko`), Vietnamese (`vi`), Russian (`ru`) and Arabic (`ar`). By default the system language is used (anything else falls back to English); the Language row at the top of the settings can force one.
 - To add a language, copy `en.lproj` (for example to `fr.lproj`), translate it, add the language code to `CFBundleLocalizations` in `Info.plist`, and add it to the Language menu (`TPSettingsViewController.m`), `TPLocalization.m` and the Language limit in `TPPrefs.m`.
-- Corrections to the Simplified Chinese, Japanese, Korean and Vietnamese translations from native speakers are welcome.
+- Corrections to the Simplified Chinese, Japanese, Korean, Vietnamese, Russian and Arabic translations from native speakers are welcome.
 
 ## Implementation notes
 
@@ -284,7 +286,7 @@ ThreadsPulse/
 - **Block Analytics**: usage events are dropped where they are collected (`-[FBAnalyticsCoreLogger _captureAnalyticsEvent:]`, `_captureAnalyticsEventForBatchUpload:`, and `_shouldStreamEvent:` returns NO), and uploads of anything already stored go through Meta's own `FBAnalyticsNoOpNetworkConfigurator` instead of `IGAnalyticsNetworkConfigurator`, so no request is sent. Normal API calls (login, posting, loading the feed) don't go through this path.
 - **Analytics Log**: `_captureAnalyticsEvent:` counts each `FBAnalyticsEvent` by `eventName` and keeps the latest event object of each kind; `eventPayload` is only read when you open the log. Everything stays in memory and is cleared when the app closes.
 - **Disable Autoplay**: when a feed video scrolls into view (`-[IGFNFVideoPlayer playWithReason:callsiteContext:]`, reason 1), Threads is allowed to start playback as usual so its UI (including the sound icon) appears, but the underlying `FNFPlayer` is held: its first `play` runs with volume 0 so Threads reaches "initial play" and shows the sound icon, then it is paused on the first frame (`videoPlayerDidInitialPlay:`); later `play` / `playWithContext:` calls are ignored. Tapping the video (a touch that barely moved, so scrolling doesn't count) releases the hold and starts `FNFPlayer`. Other play reasons (full screen, etc.) and videos outside the feed play as usual. Once started, the same player isn't held again until it's stopped. The single-video download button now reads the URL from nearby data objects first, so videos that never played can still be downloaded.
-- **Author Info**: calls Threads' own `BKSharedAsyncActionDataFetcher` with `com.bloks.www.text_post_app.about_this_profile_async_action` to get "About this profile", then reads the country (the `about_this_profile_country` state) and the "Joined" row from the returned Bloks layout. The request needs a `BKObjectSet` that carries the signed-in session: the `IGUserSession` and `PNPandoGraphQLService` are noted at launch and assembled into one (with an `IGSessionContext`); if the first try crashes this is disabled for good and the set Threads creates when it opens a Bloks screen is borrowed instead. The author ID is the Swift `userPk` of `BCNFeedItemHeaderProfilePicture`. Rate-limit protection: one author at a time, 1.5 s apart, at most 10 queued and 400 per launch; a 429, `feedback_required` or spam response pauses reading for 1 hour; results with a location are cached for 21 days, without one for 1 day. Own line: when `BCNFeedSectionController` builds the name row's cell its row is remembered, and `sizeForItemAtIndex:` adds one line of height before the section is re-laid out.
+- **Author Info**: calls Threads' own `BKSharedAsyncActionDataFetcher` with `com.bloks.www.text_post_app.about_this_profile_async_action` to get "About this profile", then reads the country (the `about_this_profile_country` state) and the "Joined" row from the returned Bloks layout. The request needs a `BKObjectSet` that carries the signed-in session: the `IGUserSession` and `PNPandoGraphQLService` are noted at launch and assembled into one (with an `IGSessionContext`); if the first try crashes this is disabled for good and the set Threads creates when it opens a Bloks screen is borrowed instead. The author ID is the Swift `userPk` of `BCNFeedItemHeaderProfilePicture`. Rate-limit protection: one author at a time, about 1 s apart; use is counted across launches, at most 450 requests an hour and 2,000 a day, pausing until the window resets when either runs out; a 429, `feedback_required` or spam response pauses reading for 1 hour; 3 / 4 / 5+ failures in a row pause it for 5 min / 15 min / 1 hour, and Read Status & Cache says which kind of pause it is. Results with a location are cached for 60 days, without one for 7 days, and an expired one is still shown for up to 90 days while it's read again. Own line: when `BCNFeedSectionController` builds the name row's cell its row is remembered, and `sizeForItemAtIndex:` adds one line of height before the section is re-laid out.
 - **Hide Follow Suggestions**: intercepts `presentViewController:` when `BCNUserRecommendationsViewController` is presented as a sheet; pushed pages aren't affected.
 - **Hide Instagram Connections**: same approach for `BCNRecommendedAccountsViewController` , `BCNFollowListPrefollowViewController` and the `BCNPrefollowing` screens ("Follow your Instagram connections").
 - **Disable Music Autoplay**: post music plays through `IGAudioPlayer` / `IGStatelessAudioPlayer`. `startPlaybackWith:` is held unless the music row was just tapped; turning the speaker on (`setAudioEnabled:with:`) right after a tap starts a held player with its own start reason.

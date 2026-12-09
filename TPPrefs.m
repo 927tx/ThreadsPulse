@@ -20,6 +20,7 @@ NSString *const TPKeyAuthorLocation  = @"tp_author_location";
 NSString *const TPKeyAuthorJoined    = @"tp_author_joined";
 NSString *const TPKeyAuthorNewBadge  = @"tp_author_new";
 NSString *const TPKeyAuthorOwnLine   = @"tp_author_own_line";
+NSString *const TPKeyAuthorOutline   = @"tp_author_outline";
 NSString *const TPKeyAuthorJoinNumber = @"tp_author_join_number";
 NSString *const TPKeyAuthorDefaultName = @"tp_author_default_name";
 NSString *const TPKeyClipboardLinks  = @"tp_clipboard_links";
@@ -64,6 +65,9 @@ NSString *const TPKeyHideNewAccounts = @"tp_hide_new_accounts";
 NSString *const TPKeyBackupMutedRules = @"tp_backup_muted_rules";
 NSString *const TPKeyBackupAuthors  = @"tp_backup_authors";
 NSString *const TPKeyFilterKeywords  = @"tp_filter_keywords";
+NSString *const TPKeyFontFamily      = @"tp_font_family";
+NSString *const TPKeyFontScale       = @"tp_font_scale";
+NSString *const TPKeyFontEntry       = @"tp_font_entry";
 NSString *const TPKeyAlbumByAuthor   = @"tp_album_by_author";
 NSString *const TPKeyDuplicateWarn   = @"tp_duplicate_warn";
 NSString *const TPKeyNameFromPost    = @"tp_name_from_post";
@@ -83,17 +87,17 @@ static NSString *const kSuite = @"com.example.threadspulse";
 
 static NSArray<NSString *> *TPBoolKeys(void) {
     return @[TPKeyBlockAds, TPKeyStripTracking, TPKeyShowDownloadBtn, TPKeyDebugToast,
-             TPKeyOriginalImage, TPKeySaveToAlbum, TPKeyKeepDownloadCopies, TPKeyThreadDownloadBtn, TPKeyDownloadPostOnly, TPKeyHideInCaptures, TPKeyAuthorInfo, TPKeyAuthorLocation, TPKeyAuthorJoined, TPKeyAuthorNewBadge, TPKeyAuthorOwnLine, TPKeyAuthorJoinNumber, TPKeyAuthorDefaultName, TPKeyOriginalAvatar, TPKeyClipboardLinks, TPKeyConfirmLike, TPKeyKeepFeed, TPKeyHideFollowSuggest, TPKeyHideIGConnections, TPKeyPinTabBar, TPKeySkipLaunchAnimation, TPKeyShowVideoTime, TPKeyCopyProfile, TPKeySideloadFix, TPKeyBlockScreenshotDetect, TPKeyBlockAnalytics, TPKeyExternalBrowser, TPKeyHideIGButton, TPKeyHomeLongPress, TPKeyNoSeen, TPKeyKeepUnsent, TPKeyNoTyping, TPKeySeenOnReply, TPKeyHidePostFeedback, TPKeyHideSearchSuggest, TPKeyHideProfileSearch, TPKeyHideFeedSuggest, TPKeyNoAutoplay, TPKeyNoMusicAutoplay,
+             TPKeyOriginalImage, TPKeySaveToAlbum, TPKeyKeepDownloadCopies, TPKeyThreadDownloadBtn, TPKeyDownloadPostOnly, TPKeyHideInCaptures, TPKeyAuthorInfo, TPKeyAuthorLocation, TPKeyAuthorJoined, TPKeyAuthorNewBadge, TPKeyAuthorOwnLine, TPKeyAuthorOutline, TPKeyAuthorJoinNumber, TPKeyAuthorDefaultName, TPKeyOriginalAvatar, TPKeyClipboardLinks, TPKeyConfirmLike, TPKeyKeepFeed, TPKeyHideFollowSuggest, TPKeyHideIGConnections, TPKeyPinTabBar, TPKeySkipLaunchAnimation, TPKeyShowVideoTime, TPKeyCopyProfile, TPKeySideloadFix, TPKeyBlockScreenshotDetect, TPKeyBlockAnalytics, TPKeyExternalBrowser, TPKeyHideIGButton, TPKeyHomeLongPress, TPKeyNoSeen, TPKeyKeepUnsent, TPKeyNoTyping, TPKeySeenOnReply, TPKeyHidePostFeedback, TPKeyHideSearchSuggest, TPKeyHideProfileSearch, TPKeyHideFeedSuggest, TPKeyNoAutoplay, TPKeyNoMusicAutoplay,
              TPKeyNoPullRefresh, TPKeyTabNoScrollTop, TPKeyTabNoRefresh, TPKeyAutoUpdateCheck, TPKeyMuteRefreshSound, TPKeyHideNewAccounts, TPKeyAlbumByAuthor, TPKeyBackupMutedRules, TPKeyBackupAuthors, TPKeyDuplicateWarn, TPKeyNameFromPost, TPKeyPostDate, TPKeyTimeSeconds, TPKeyTimeWeekdayFull];
 }
 static NSArray<NSString *> *TPIntKeys(void) {
-    return @[TPKeyVideoQuality, TPKeyVideoFormat, TPKeyPlaySpeed, TPKeyClipboardMode, TPKeyBannerPosition, TPKeyKeepFeedLimit, TPKeyDownloadHistoryLimit, TPKeyTheme, TPKeyLanguage, TPKeyNameSeparator, TPKeyNameDateStyle, TPKeyTimeSeparator, TPKeyTimeYear, TPKeyVideoTimeStyle];
+    return @[TPKeyVideoQuality, TPKeyVideoFormat, TPKeyPlaySpeed, TPKeyClipboardMode, TPKeyBannerPosition, TPKeyKeepFeedLimit, TPKeyDownloadHistoryLimit, TPKeyTheme, TPKeyLanguage, TPKeyNameSeparator, TPKeyNameDateStyle, TPKeyTimeSeparator, TPKeyTimeYear, TPKeyVideoTimeStyle, TPKeyFontScale];
 }
 static NSInteger TPIntMax(NSString *key) {
     if ([key isEqualToString:TPKeyVideoQuality]) return 2;
     if ([key isEqualToString:TPKeyVideoFormat])  return 1;
     if ([key isEqualToString:TPKeyPlaySpeed])   return 3;
-    if ([key isEqualToString:TPKeyLanguage])    return 6;
+    if ([key isEqualToString:TPKeyLanguage])    return 8;
     if ([key isEqualToString:TPKeyClipboardMode])  return 1;
     if ([key isEqualToString:TPKeyBannerPosition]) return 2;
     if ([key isEqualToString:TPKeyKeepFeedLimit])  return 2;
@@ -104,6 +108,7 @@ static NSInteger TPIntMax(NSString *key) {
     if ([key isEqualToString:TPKeyNameDateStyle])  return 1;
     if ([key isEqualToString:TPKeyTimeSeparator])  return 3;
     if ([key isEqualToString:TPKeyTimeYear])       return 2;
+    if ([key isEqualToString:TPKeyFontScale])      return 130;
     return 0;
 }
 
@@ -117,11 +122,11 @@ static NSInteger TPIntMax(NSString *key) {
         [d registerDefaults:@{
             TPKeyBlockAds: @YES,        TPKeyStripTracking: @YES,   TPKeyShowDownloadBtn: @YES,
             TPKeyDebugToast: @NO,       TPKeyOriginalImage: @YES,  TPKeyVideoQuality: @0,  TPKeyVideoFormat: @0,  TPKeySaveToAlbum: @NO,  TPKeyKeepDownloadCopies: @NO,  TPKeyThreadDownloadBtn: @YES,  TPKeyDownloadPostOnly: @NO,  TPKeyHideInCaptures: @YES,
-            TPKeyAuthorInfo: @NO, TPKeyAuthorLocation: @YES, TPKeyAuthorJoined: @YES, TPKeyAuthorNewBadge: @YES, TPKeyAuthorOwnLine: @YES, TPKeyAuthorJoinNumber: @YES, TPKeyAuthorDefaultName: @YES,
+            TPKeyAuthorInfo: @NO, TPKeyAuthorLocation: @YES, TPKeyAuthorJoined: @YES, TPKeyAuthorNewBadge: @YES, TPKeyAuthorOwnLine: @YES, TPKeyAuthorOutline: @YES, TPKeyAuthorJoinNumber: @YES, TPKeyAuthorDefaultName: @YES,
             TPKeyPlaySpeed: @0,
             TPKeyConfirmLike: @NO,      TPKeyOriginalAvatar: @YES,  TPKeyClipboardLinks: @NO,  TPKeyClipboardMode: @0,  TPKeyBannerPosition: @0,
             TPKeyHideFollowSuggest: @YES, TPKeyHideIGConnections: @YES, TPKeyPinTabBar: @NO, TPKeySkipLaunchAnimation: @NO, TPKeyShowVideoTime: @NO, TPKeyVideoTimeStyle: @0, TPKeyCopyProfile: @YES, TPKeySideloadFix: @YES, TPKeyBlockScreenshotDetect: @YES, TPKeyBlockAnalytics: @NO, TPKeyExternalBrowser: @NO, TPKeyHideIGButton: @NO, TPKeyHomeLongPress: @YES, TPKeyNoSeen: @NO, TPKeyKeepUnsent: @NO, TPKeyNoTyping: @NO, TPKeySeenOnReply: @YES, TPKeyHidePostFeedback: @YES, TPKeyHideSearchSuggest: @YES, TPKeyHideProfileSearch: @NO, TPKeyTheme: @0, TPKeyLanguage: @0, TPKeyHideFeedSuggest: @YES, TPKeyNoAutoplay: @NO, TPKeyNoMusicAutoplay: @NO, TPKeyKeepFeed: @NO,         TPKeyKeepFeedLimit: @0,
-            TPKeyNoPullRefresh: @NO,    TPKeyTabNoScrollTop: @NO,   TPKeyTabNoRefresh: @NO,     TPKeyAutoUpdateCheck: @YES,  TPKeyMuteRefreshSound: @NO,  TPKeyDownloadHistoryLimit: @0,  TPKeyHideNewAccounts: @NO,  TPKeyBackupMutedRules: @YES,  TPKeyBackupAuthors: @YES,  TPKeyFilterKeywords: @"",  TPKeyAlbumByAuthor: @NO,  TPKeyDuplicateWarn: @YES,  TPKeyNameFromPost: @YES,  TPKeyNameParts: @"",  TPKeyNameSeparator: @0,  TPKeyNameDateStyle: @0,  TPKeyPostDate: @YES,  TPKeyTimeParts: @"",  TPKeyTimeSeparator: @0,  TPKeyTimeYear: @1,  TPKeyTimeSeconds: @NO,  TPKeyTimeWeekdayFull: @NO,
+            TPKeyNoPullRefresh: @NO,    TPKeyTabNoScrollTop: @NO,   TPKeyTabNoRefresh: @NO,     TPKeyAutoUpdateCheck: @YES,  TPKeyMuteRefreshSound: @NO,  TPKeyDownloadHistoryLimit: @0,  TPKeyHideNewAccounts: @NO,  TPKeyBackupMutedRules: @YES,  TPKeyBackupAuthors: @YES,  TPKeyFilterKeywords: @"",  TPKeyAlbumByAuthor: @NO,  TPKeyDuplicateWarn: @YES,  TPKeyNameFromPost: @YES,  TPKeyNameParts: @"",  TPKeyNameSeparator: @0,  TPKeyNameDateStyle: @0,  TPKeyPostDate: @YES,  TPKeyTimeParts: @"",  TPKeyTimeSeparator: @0,  TPKeyTimeYear: @1,  TPKeyTimeSeconds: @NO,  TPKeyTimeWeekdayFull: @NO,  TPKeyFontFamily: @"",  TPKeyFontScale: @100,
         }];
     });
     return d;
@@ -155,6 +160,8 @@ static NSInteger TPIntMax(NSString *key) {
     [[self defaults] removeObjectForKey:TPKeyFilterKeywords];
     [[self defaults] removeObjectForKey:TPKeyNameParts];
     [[self defaults] removeObjectForKey:TPKeyTimeParts];
+    [[self defaults] removeObjectForKey:TPKeyFontFamily];
+    [[self defaults] removeObjectForKey:TPKeyFontEntry];
     [[self defaults] removeObjectForKey:@"tp_filter_rule_expiry"];
 }
 
@@ -166,6 +173,9 @@ static NSInteger TPIntMax(NSString *key) {
     if (parts.length) settings[TPKeyNameParts] = parts;
     NSString *timeParts = [self stringForKey:TPKeyTimeParts];
     if (timeParts.length) settings[TPKeyTimeParts] = timeParts;
+    // Only the family name: imported font files aren't in the backup.
+    NSString *font = [self stringForKey:TPKeyFontFamily];
+    if (font.length) settings[TPKeyFontFamily] = font;
     NSMutableDictionary *root = [@{ @"app": @"ThreadsPulse", @"version": TP_VERSION, @"settings": settings } mutableCopy];
     // Muted rules (with their time limits) and the authors already read: after a reinstall,
     // Author Info doesn't have to read everyone again.
@@ -208,6 +218,12 @@ static NSInteger TPIntMax(NSString *key) {
     }
     if ([settings[TPKeyNameParts] isKindOfClass:[NSString class]] && [settings[TPKeyNameParts] length] < 200) {
         [self setString:settings[TPKeyNameParts] forKey:TPKeyNameParts];
+        applied++;
+    }
+    if ([settings[TPKeyFontFamily] isKindOfClass:[NSString class]] && [settings[TPKeyFontFamily] length] < 200) {
+        [self setString:settings[TPKeyFontFamily] forKey:TPKeyFontFamily];
+        // Imported font files aren't in a backup: the name is looked up in iOS.
+        [self setString:@"" forKey:TPKeyFontEntry];
         applied++;
     }
     if ([settings[TPKeyTimeParts] isKindOfClass:[NSString class]] && [settings[TPKeyTimeParts] length] < 200) {

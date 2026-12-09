@@ -1,0 +1,689 @@
+/* Common */
+
+/* - Settings */
+"Done" = "تم";
+"Ask" = "اسأل";
+
+/* - Prompts */
+"Copy" = "نسخ";
+"Close" = "إغلاق";
+"Download" = "تنزيل";
+"Cancel" = "إلغاء";
+"Open" = "فتح";
+
+/* Settings Home & Theme */
+
+"Theme" = "السمة";
+"Language" = "اللغة";
+"Follow System" = "اتباع النظام";
+"Running · %ld features on" = "يعمل · %ld ميزة مفعّلة";
+"Ads blocked today" = "إعلانات محجوبة اليوم";
+"Posts hidden today" = "منشورات مخفية اليوم";
+"Coral" = "مرجاني";
+"Ocean" = "أوقياني";
+"Mint" = "نعناعي";
+"Lavender" = "لافندر";
+"Sakura" = "ساكورا";
+"Amber" = "كهرماني";
+
+/* Ads & Privacy */
+
+/* - Settings */
+"Ads & Privacy" = "الإعلانات والخصوصية";
+"Turning ad blocking on or off takes effect after refreshing the feed or restarting the app." = "يسري تفعيل إزالة الإعلانات أو إيقافها بعد تحديث الخلاصة أو إعادة تشغيل التطبيق.";
+"Block Ads" = "حجب الإعلانات";
+"Hide sponsored posts in the feed and between replies" = "إخفاء المنشورات المدعومة في الخلاصة وبين الردود";
+"Block Screenshot Detection" = "حجب كشف لقطات الشاشة";
+"Threads won't know when you take a screenshot or record the screen" = "لن يعلم Threads عند التقاط لقطة شاشة أو تسجيل الشاشة";
+"Block Analytics" = "حجب التحليلات";
+"Stop Threads from sending usage data such as what you view, how long you stay and what you tap. Recommendations may become less accurate" = "يوقف إرسال بيانات الاستخدام كالمشاهدات والوقت المنقضي والنقرات؛ قد تصبح التوصيات أقل دقةً";
+"Remove URL Tracking" = "إزالة تتبع الروابط";
+"Automatically strip xmt, igshid, utm_* and more when copying, sharing or opening links" = "يزيل تلقائياً معلمات التتبع مثل xmt وigshid وutm_* عند نسخ الروابط أو مشاركتها أو فتحها";
+"Hide Buttons in Screenshots" = "إخفاء الأزرار في لقطات الشاشة";
+"ThreadsPulse buttons don't appear in screenshots or screen recordings" = "لا تظهر أزرار ThreadsPulse في لقطات الشاشة أو تسجيلات الشاشة";
+
+/* - Prompts */
+"Blocked an ad request" = "تم حجب طلب إعلان";
+"Dropped sponsored items" = "تم حذف العناصر المدعومة";
+"Hid a sponsored post" = "تم إخفاء منشور مدعوم";
+"Blocked ad insertion" = "تم حجب إدراج إعلان";
+"Cleaned tracking from copied link" = "تم تنظيف التتبع من الرابط المنسوخ";
+"Screenshot detection blocked" = "تم حجب كشف لقطة الشاشة";
+
+/* Media Download */
+
+/* - Settings */
+"Media Download" = "تنزيل الوسائط";
+"Download Options" = "خيارات التنزيل";
+"Video Downloads" = "تنزيل الفيديو";
+"Photo Downloads" = "تنزيل الصور";
+"Download Button" = "زر التنزيل";
+"Only on Post Pages" = "في صفحات المنشورات فقط";
+"Hides the download button in feeds and on profiles; it appears after you open a post" = "يخفي زر التنزيل في الخلاصات والملفات الشخصية؛ يظهر بعد فتح المنشور";
+"Shows a download button on posts. Tap to download all photos and videos; long-press to download only photos or only videos." = "اضغط لتنزيل جميع الصور ومقاطع الفيديو؛ اضغط مطوّلاً لتنزيل الصور أو الفيديوهات فقط";
+"Save to \"Threads\" Album" = "الحفظ في ألبوم \"Threads\"";
+"Downloaded items are also added to a \"Threads\" album in Photos. Full Photos access is required the first time." = "تُضاف الملفات المنزّلة أيضاً إلى ألبوم \"Threads\" في الصور. يلزم منح \"وصول كامل\" إلى الصور أول مرة";
+"Video Quality" = "جودة الفيديو";
+"Highest" = "الأعلى";
+"Highest downloads videos at up to 1080p; some videos are converted on the device, which takes a few seconds. 720p is the fastest and needs no conversion." = "الأعلى: حتى 1080p؛ تستغرق بعض الفيديوهات ثوانٍ قليلة للتحويل\n720p: تنزيل مباشر، الأسرع";
+"Video Format" = "تنسيق الفيديو";
+"Keep HDR" = "الاحتفاظ بـ HDR";
+"Compatible" = "متوافق";
+"Keep HDR preserves the original brightness and color. Compatible converts to H.264 (SDR), suited to sharing on LINE, Windows or older devices." = "الاحتفاظ بـ HDR: يحافظ على السطوع والألوان الأصلية\nمتوافق: يحوّل إلى H.264 (SDR)";
+"Download Original Size" = "تنزيل الحجم الأصلي للصور";
+"Retrieves the highest resolution from the web version. If unavailable, the standard size is downloaded." = "يجلب أعلى دقة من النسخة الإلكترونية، أو الحجم القياسي إن تعذّر ذلك";
+"Download Original Profile Pictures" = "تنزيل صور الملف الشخصي بالحجم الأصلي";
+"To save, long-press a profile picture on a profile, or view it full screen and tap ↓ in the bottom-right corner." = "اضغط مطوّلاً على صورة الملف الشخصي، أو افتحها بملء الشاشة ثم اضغط ↓ في الزاوية السفلية اليمنى";
+
+/* - Prompts */
+"Photo %ld" = "صورة %ld";
+"Video %ld" = "فيديو %ld";
+"Photos %ld–%ld" = "صور %ld–%ld";
+"Videos %ld–%ld" = "فيديوهات %ld–%ld";
+"Saved" = "تم الحفظ";
+"Failed" = "فشل";
+"Waiting" = "انتظار";
+"%ld items done" = "تم إنجاز %ld عنصر";
+"%ld failed" = "فشل %ld";
+"%ld more posts waiting" = "%ld منشور إضافي في الانتظار";
+"Cancel Download" = "إلغاء التنزيل";
+"Cancel All" = "إلغاء الكل";
+"Added to download queue" = "أُضيف إلى قائمة التنزيل";
+"Choose video quality" = "اختر جودة الفيديو";
+"Highest (%@)" = "الأعلى (%@)";
+"720p (faster)" = "720p (أسرع)";
+"Waiting for downloads…" = "جارٍ الانتظار للتنزيل…";
+"Downloading…" = "جارٍ التنزيل…";
+"Photos access needed to add to the Threads album" = "يلزم الوصول إلى الصور للإضافة إلى ألبوم Threads";
+"Photos access denied — choose where to save" = "الوصول إلى الصور مرفوض — اختر مكان الحفظ";
+"Download failed, please try again later" = "فشل التنزيل، يرجى المحاولة لاحقاً";
+"Saved %ld, failed %ld" = "تم حفظ %ld، فشل %ld";
+"Saved to Photos" = "تم الحفظ في الصور";
+"Saved %ld items to Photos" = "تم حفظ %ld عنصر في الصور";
+"Video stream" = "دفق الفيديو";
+"Audio stream" = "دفق الصوت";
+"Merging video and audio…" = "جارٍ دمج الفيديو والصوت…";
+"Converting video…" = "جارٍ تحويل الفيديو…";
+"Paused — continues when you return to Threads" = "متوقف — يستأنف عند العودة إلى Threads";
+"No download link found. Play the video for a moment, then try again." = "لم يُعثر على رابط تنزيل. شغّل الفيديو لحظةً ثم حاول مجدداً.";
+"Download button added" = "تم إضافة زر التنزيل";
+"Found %ld of %ld items" = "تم العثور على %ld من %ld عنصر";
+"Getting original photos…" = "جارٍ جلب الصور الأصلية…";
+"No media found" = "لم تُعثر على وسائط";
+"%ld items skipped (no download link)" = "تم تخطي %ld عنصر (لا يوجد رابط تنزيل)";
+"Download All Media" = "تنزيل جميع الوسائط";
+"Download Images Only" = "تنزيل الصور فقط";
+"Download Videos Only" = "تنزيل الفيديوهات فقط";
+"No image found" = "لم تُعثر على صورة";
+"Download This Image" = "تنزيل هذه الصورة";
+"Download All Images in Post" = "تنزيل جميع صور المنشور";
+"Download This Video" = "تنزيل هذا الفيديو";
+"Download All Videos in Post" = "تنزيل جميع فيديوهات المنشور";
+"No video found" = "لم يُعثر على فيديو";
+"Getting original photo…" = "جارٍ جلب الصورة الأصلية…";
+"Save Profile Picture" = "حفظ صورة الملف الشخصي";
+
+/* Player */
+
+/* - Settings */
+"Player" = "المشغّل";
+"Videos play at the selected speed, and return to it after you release a long-press 2x." = "تُشغَّل الفيديوهات بالسرعة المحددة وتعود إليها بعد تحرير الضغط المطوّل 2x.";
+"Disable Autoplay" = "تعطيل التشغيل التلقائي";
+"Videos in the feed won't play until you tap them" = "لن تُشغَّل فيديوهات الخلاصة تلقائياً؛ تبدأ عند الضغط عليها";
+"Default Playback Speed" = "سرعة التشغيل الافتراضية";
+
+/* - Prompts */
+"Playback allowed" = "التشغيل مسموح";
+"Autoplay blocked" = "تم حجب التشغيل التلقائي";
+"Tap: no video player found" = "الضغط: لم يُعثر على مشغّل فيديو";
+"Tap: replaying video" = "الضغط: إعادة تشغيل الفيديو";
+"Tap: video is playing" = "الضغط: الفيديو قيد التشغيل";
+"Tap: video still not playing" = "الضغط: الفيديو لا يزال متوقفاً";
+
+/* Home Feed */
+
+/* - Settings */
+"Home Feed" = "الخلاصة الرئيسية";
+"With everything here turned on, new posts only load after you fully close and reopen Threads." = "عند تفعيل جميع الخيارات أعلاه، لا تُحمَّل المنشورات الجديدة إلا بعد إغلاق Threads تماماً وإعادة فتحه.";
+"Keep Feed Position" = "الاحتفاظ بموضع الخلاصة";
+"Coming back from the background won't refresh the home feed, jump to the top or switch tabs" = "العودة من الخلفية لن تحدّث الخلاصة الرئيسية أو تقفز إلى الأعلى أو تبدّل التبويبات";
+"Keep For" = "الاحتفاظ لمدة";
+"10 min" = "10 دقائق";
+"30 min" = "30 دقيقة";
+"No Limit" = "بلا حد";
+"Come back within this time to keep your place; after that, the feed refreshes as usual" = "عُد خلال هذه المدة للاحتفاظ بموضعك؛ بعدها تتحدّث الخلاصة بشكل اعتيادي";
+"Disable Pull to Refresh" = "تعطيل السحب للتحديث";
+"Pulling down at the top of the home feed won't refresh it, and the feed stops at the top without bouncing" = "السحب لأسفل في أعلى الخلاصة الرئيسية لن يحدّثها ولن تترتد";
+"Mute Refresh Sound" = "كتم صوت التحديث";
+"No sound when the home feed refreshes, even if Threads turns its own sound setting back on" = "لا صوت عند تحديث الخلاصة الرئيسية، حتى لو أعاد Threads تفعيل إعداد الصوت الخاص به";
+"When Tapping the Home Tab" = "عند الضغط على تبويب الرئيسية";
+"Don't Scroll to Top" = "عدم التمرير إلى الأعلى";
+"When you're scrolled down the home feed, tapping the Home tab won't jump back to the top, so you stay where you were" = "الضغط على تبويب الرئيسية يبقيك في موضعك بدلاً من القفز إلى الأعلى";
+"Don't Refresh" = "عدم التحديث";
+"When you're already at the top of the home feed, tapping the Home tab won't refresh or load new posts" = "في أعلى الخلاصة الرئيسية، لن يحدّث الضغط على تبويب الرئيسية الخلاصة ولن يحمّل منشورات جديدة";
+
+/* - Prompts */
+"Feed position kept" = "تم الاحتفاظ بموضع الخلاصة";
+"Scroll to top blocked" = "تم حجب التمرير إلى الأعلى";
+"Home tab refresh blocked" = "تم حجب تحديث تبويب الرئيسية";
+"Pull to refresh blocked" = "تم حجب السحب للتحديث";
+
+/* Author Info */
+
+/* - Settings */
+"Author Info" = "معلومات الكاتب";
+"Show Author Info" = "إظهار معلومات الكاتب";
+"Shows details from the author's \"About this profile\" with their name in the feed." = "يعرض تفاصيل من \"حول هذا الملف الشخصي\" بجانب اسم الكاتب في الخلاصة";
+"Location Stats" = "إحصاءات الموقع";
+"See which countries and regions the authors you've read are from." = "اطّلع على البلدان والمناطق التي ينتمي إليها الكتّاب الذين قرأت منشوراتهم";
+"Read Automatically" = "قراءة تلقائية";
+"Location" = "الموقع";
+"The country or region where the account is based, shown with its flag. Shows \"Not shared\" if the author keeps it private." = "بلد الحساب أو منطقته مع علمه؛ يُعرض \"غير مشارَك\" إن أبقاه الكاتب خاصاً";
+"Join Date" = "تاريخ الانضمام";
+"The month the account joined Threads." = "الشهر الذي انضم فيه الحساب إلى Threads.";
+"Join Number" = "رقم الانضمام";
+"Shows which user number the account was when it joined, such as #7,551,963 or 100M+." = "يُظهر رقم الحساب عند الانضمام، مثل #7,551,963 أو 100M+.";
+"New Account Badge" = "شارة حساب جديد";
+"Marks accounts that joined within the last 2 months." = "تُميّز الحسابات المنضمة خلال الشهرين الماضيين.";
+"Default Name Badge" = "شارة الاسم الافتراضي";
+"Marks accounts that never changed the username Threads assigned at sign-up, such as camel.253044. This doesn't mean the account is fake." = "تُميّز الحسابات التي لم تغيّر اسم المستخدم الذي عيّنه Threads عند التسجيل (مثل camel.253044)؛ لا يعني ذلك أن الحساب مزيف";
+"Layout" = "التخطيط";
+"Show on Its Own Line" = "إظهار في سطر مستقل";
+"Adds a line under the name so the info always shows in full. When off, it sits next to the name and is shortened or hidden if there isn't enough room." = "مفعّل: في سطر مستقل أسفل الاسم بالكامل\nمعطّل: بجانب الاسم، مختصرٌ أو مخفيٌّ عند ضيق المساحة";
+"Read Status & Cache" = "حالة القراءة والتخزين المؤقت";
+"See how many authors are cached and whether reading is paused, or clear the cache." = "اطّلع على عدد الكتّاب المخزَّنين وحالة القراءة، أو امسح التخزين المؤقت";
+"To avoid limits from Threads, authors are read one at a time and cached for up to 60 days, pausing for 1 hour when needed. Layout changes apply as you scroll." = "تجنّباً لقيود Threads، يُقرأ كاتب واحد في كل مرة ويُخزَّن حتى 60 يوماً مع توقف مؤقت لساعة عند الحاجة. تُطبَّق تغييرات التخطيط أثناء التمرير.";
+
+/* - Prompts */
+"Not shared" = "غير مشارَك";
+"%lu authors · %lu countries or regions" = "%lu كاتب · %lu بلد أو منطقة";
+"Counts the authors currently cached (kept for up to 60 days)." = "يحسب الكتّاب المخزَّنين حالياً (تُحفظ لمدة تصل إلى 60 يوماً).";
+"No author info yet. Browse the feed and it will appear here." = "لا توجد معلومات كتّاب بعد. تصفّح الخلاصة وستظهر هنا.";
+"Tap an author to open their profile." = "اضغط على كاتب لفتح ملفه الشخصي.";
+"User ID" = "معرّف المستخدم";
+"Default Name" = "الاسم الافتراضي";
+"NEW" = "جديد";
+"%lu authors cached · %lu read since launch" = "%lu كاتب مخزَّن · %lu مقروء منذ بدء التشغيل";
+"Paused by rate limit protection, resumes in %ld min" = "متوقف بسبب الحماية من تجاوز الحد، يستأنف خلال %ld دقيقة";
+"Reading normally" = "القراءة تعمل بشكل اعتيادي";
+"Resume Now" = "استئناف الآن";
+"Clear Cache" = "مسح التخزين المؤقت";
+"Cache cleared" = "تم مسح التخزين المؤقت";
+"Open anyone's \"About this profile\" once to start showing author info." = "افتح \"حول هذا الملف الشخصي\" لأي شخص مرة واحدة لبدء عرض معلومات الكاتب.";
+"Threads asked to slow down. Author info paused for 1 hour." = "طلب Threads التباطؤ. توقفت معلومات الكاتب لمدة ساعة.";
+
+/* Hidden Items */
+
+/* - Settings */
+"Hidden Items" = "العناصر المخفية";
+"Suggested Content" = "المحتوى المقترح";
+"Interface Buttons" = "أزرار الواجهة";
+"Suggested Accounts" = "الحسابات المقترحة";
+"Hide \"Suggested for you\" in the feed & on profiles" = "إخفاء \"مقترح لك\" في الخلاصة والملفات الشخصية";
+"Search Suggestions" = "اقتراحات البحث";
+"Hide \"Suggested to follow\" on the search page" = "إخفاء \"مقترح للمتابعة\" في صفحة البحث";
+"Follow Suggestion Pop-ups" = "نوافذ اقتراحات المتابعة";
+"Stop \"Follow suggestions\" from popping up automatically" = "إيقاف ظهور \"اقتراحات المتابعة\" تلقائياً";
+"Instagram Connections Pop-ups" = "نوافذ اتصالات Instagram";
+"Stop \"Follow your Instagram connections\" from popping up automatically" = "إيقاف ظهور \"تابع اتصالاتك على Instagram\" تلقائياً";
+"Post Interest Prompts" = "نوافذ اهتمام المنشور";
+"Stop asking if you're interested in posts" = "إيقاف السؤال عن الاهتمام بالمنشورات";
+"Search Button" = "زر البحث";
+"Hide the search button on profiles" = "إخفاء زر البحث في الملفات الشخصية";
+"Instagram Button" = "زر Instagram";
+"Hide the Instagram button on profiles" = "إخفاء زر Instagram في الملفات الشخصية";
+
+/* - Prompts */
+"Follow suggestions hidden" = "تم إخفاء اقتراحات المتابعة";
+
+/* Links */
+
+/* - Settings */
+"Links" = "الروابط";
+"Auto-open reads the clipboard directly. If iOS asks to allow pasting every time, go to Settings › Threads › Paste from Other Apps and choose Allow." = "الفتح التلقائي يقرأ الحافظة مباشرةً. إن طلب iOS السماح بالنقل في كل مرة، اذهب إلى الإعدادات › Threads › اللصق من تطبيقات أخرى واختر السماح.";
+"Detect Copied Links" = "اكتشاف الروابط المنسوخة";
+"When you come back or switch accounts, detect a copied Threads link and open it" = "عند العودة أو تبديل الحسابات، اكتشف رابط Threads المنسوخ وافتحه";
+"When a Link Is Found" = "عند العثور على رابط";
+"Auto-open" = "فتح تلقائي";
+"Prompt Position" = "موضع التنبيه";
+"Top" = "أعلى";
+"Middle" = "وسط";
+"Bottom" = "أسفل";
+"Open Links in External Browser" = "فتح الروابط في متصفح خارجي";
+"Links in posts and bios open in Safari (or your default browser) instead of the in-app browser. Threads links still open in the app" = "تُفتح الروابط في المنشورات والسير في Safari أو متصفحك الافتراضي؛ روابط Threads تبقى تُفتح في التطبيق";
+
+/* - Prompts */
+"Opened link from clipboard" = "تم فتح رابط من الحافظة";
+"The copied link isn't a Threads link" = "الرابط المنسوخ ليس رابط Threads";
+"Link copied" = "تم نسخ الرابط";
+"Account switched" = "تم تبديل الحساب";
+
+/* Messages */
+
+/* - Settings */
+"Messages" = "الرسائل";
+"Hide Seen Status" = "إخفاء حالة تمت الرؤية";
+"Viewing messages won't notify the other person. To show \"Seen\" normally in a specific chat, tap the eye icon at the top right of that chat." = "مشاهدة الرسائل لن تُنبّه الطرف الآخر. لإظهار \"تمت الرؤية\" في محادثة محددة، اضغط على أيقونة العين في أعلى يمين تلك المحادثة";
+"Show Seen When You Reply" = "إظهار تمت الرؤية عند الرد";
+"Let the other person see \"Seen\" once you reply" = "مفعّل: تُعرض \"تمت الرؤية\" للطرف الآخر بعد ردّك فقط\nمعطّل: لا تُعرض \"تمت الرؤية\" للطرف الآخر حتى بعد ردّك";
+"Reset Chats" = "إعادة ضبط المحادثات";
+"Chats where you tapped the eye to show \"Seen\" go back to hiding it" = "تعود المحادثات التي ضغطت فيها على العين لإظهار \"تمت الرؤية\" إلى إخفائها";
+"Hide Typing Status" = "إخفاء حالة الكتابة";
+"The other person won't see \"typing…\" while you write a message" = "لن يرى الطرف الآخر مؤشر الكتابة (…) أثناء كتابتك للرسالة";
+"Keep Unsent Messages" = "الاحتفاظ بالرسائل المحذوفة";
+"When someone unsends a message, it stays in your chat marked \"Unsent\"" = "عند حذف شخص لرسالته، تبقى في محادثتك مُصنَّفةً \"لم تُرسَل\"";
+"No chats set to show Seen" = "لا توجد محادثات مضبوطة لإظهار تمت الرؤية";
+"%lu chats will hide \"Seen\" again" = "%lu محادثة ستخفي \"تمت الرؤية\" مجدداً";
+"All chats hide Seen" = "جميع المحادثات تخفي تمت الرؤية الآن";
+
+/* - Prompts */
+"Seen sent" = "تم إرسال تمت الرؤية";
+"Seen status blocked" = "تم حجب حالة تمت الرؤية";
+"Seen sent first, message follows" = "تمت الرؤية أُرسلت أولاً، الرسالة ستتبع";
+"This chat shows Seen" = "هذه المحادثة تُظهر \"تمت الرؤية\"";
+"This chat hides Seen" = "هذه المحادثة تخفي \"تمت الرؤية\"";
+"Seen for This Chat" = "تمت الرؤية لهذه المحادثة";
+"Couldn't find this chat" = "تعذّر العثور على هذه المحادثة";
+"Typing status blocked" = "تم حجب حالة الكتابة";
+"Unsent" = "لم تُرسَل";
+"Unsent message kept" = "تم الاحتفاظ بالرسالة المحذوفة";
+
+/* Interface & Interactions */
+
+/* - Settings */
+"Interface & Interactions" = "الواجهة والتفاعلات";
+"3h" = "3h";
+"Example: %@" = "مثال: %@";
+"Like Confirmation" = "تأكيد الإعجاب";
+"Ask before a like is sent, to prevent accidental taps. Removing a like won't ask." = "يطلب التأكيد قبل الإعجاب لتفادي النقر العرضي؛ إزالة الإعجاب لا تحتاج تأكيداً";
+"Post Time Format" = "تنسيق وقت المنشور";
+"Keep Tab Bar Visible" = "إبقاء شريط التبويبات ظاهراً";
+"Scrolling won't hide the tab bar at the bottom; it always stays on screen" = "لن يختفي شريط التبويبات السفلي أثناء التمرير";
+"Skip Launch Animation" = "تخطي رسوم الإطلاق";
+"Hide the Threads logo animation when the app opens" = "إخفاء رسوم شعار Threads عند فتح التطبيق";
+"Copy Profile Info" = "نسخ معلومات الملف الشخصي";
+"On a profile, long-press the name, username, bio or profile picture to copy the name, username or bio" = "في الملف الشخصي، اضغط مطوّلاً على الاسم أو اسم المستخدم أو السيرة الذاتية أو صورة الملف لنسخ تفاصيلها";
+"Long-Press Home Tab for Settings" = "الضغط المطوّل على تبويب الرئيسية للإعدادات";
+"Long-pressing the Home tab at the bottom opens ThreadsPulse settings instead" = "الضغط المطوّل على تبويب الرئيسية في الأسفل يفتح إعدادات ThreadsPulse بدلاً من ذلك";
+
+/* - Prompts */
+"Like confirmation shown" = "تم عرض تأكيد الإعجاب";
+"Like this post?" = "هل يعجبك هذا المنشور؟";
+"Like" = "إعجاب";
+"Copied" = "تم النسخ";
+"Copy Name" = "نسخ الاسم";
+"Copy Username" = "نسخ اسم المستخدم";
+"Copy Bio" = "نسخ السيرة الذاتية";
+"Long-press tab" = "ضغط مطوّل على التبويب";
+"feature is off" = "الميزة معطّلة";
+"Home tab" = "تبويب الرئيسية";
+"not the Home tab" = "ليس تبويب الرئيسية";
+
+/* Backup */
+
+"Backup" = "النسخ الاحتياطي";
+"Export Settings" = "تصدير الإعدادات";
+"Import Settings" = "استيراد الإعدادات";
+"Export failed" = "فشل التصدير";
+"Invalid settings file" = "ملف الإعدادات غير صالح";
+"Imported %ld settings" = "تم استيراد %ld إعداد";
+
+/* Advanced */
+
+/* - Settings */
+"Advanced" = "متقدم";
+"Debug Hints" = "تلميحات التصحيح";
+"Turn on when a feature stops working. Hints show which features are active, to help report problems." = "فعّله عند توقف ميزة عن العمل. تُظهر التلميحات الميزات النشطة وتُحفظ في سجل التصحيح ضمن «حول» للمساعدة في الإبلاغ عن المشكلات";
+"Analytics Log" = "سجل التحليلات";
+"Shows the usage data Threads collects and what it contains. The log never leaves your device" = "يعرض بيانات الاستخدام التي يجمعها Threads ومحتواها. السجل لا يغادر جهازك أبداً";
+"Welcome Screen" = "شاشة الترحيب";
+"See how to open ThreadsPulse settings again" = "اطّلع على كيفية فتح إعدادات ThreadsPulse مجدداً";
+"Keeps you signed in and app group data working after re-signing. Only active on re-signed apps; takes effect after reopening Threads" = "يبقيك مسجّلاً الدخول وبياناتك سليمة بعد إعادة توقيع التطبيق؛ يسري فقط على التطبيقات المعاد توقيعها وبعد إعادة فتح Threads";
+"No analytics recorded yet" = "لا توجد تحليلات مسجّلة بعد";
+
+/* - Prompts */
+"Diagnostics" = "التشخيصات";
+"Top Events" = "أبرز الأحداث";
+"Block Analytics: On" = "حجب التحليلات: مفعّل";
+"Block Analytics: Off" = "حجب التحليلات: معطّل";
+"Nothing below was sent" = "لم يُرسَل شيء مما يلي";
+"Everything below was sent" = "أُرسل كل ما يلي";
+"%lu events while using the app (%lu types)" = "%lu حدث أثناء استخدام التطبيق (%lu نوع)";
+"…and %lu more types" = "…و%lu نوع إضافي";
+"Unknown" = "غير معروف";
+"%@ times" = "%@ مرة";
+"Recent Events" = "الأحداث الأخيرة";
+"Latest one of each type" = "أحدث حدث من كل نوع";
+"Contains your user ID and post IDs. Check before sharing." = "يحتوي على معرّف مستخدمك ومعرّفات المنشورات. راجعه قبل المشاركة.";
+"Sideload Compatibility Fix" = "إصلاح توافق التثبيت الجانبي";
+"Last session" = "الجلسة الأخيرة";
+"Analytics blocked last session" = "تم حجب التحليلات في الجلسة الأخيرة";
+
+/* Donate & About */
+
+"Donate" = "تبرّع";
+"Your support keeps ThreadsPulse updated. Thank you!" = "دعمك يبقي ThreadsPulse محدَّثاً. شكراً لك!";
+"Buy Me a Coffee" = "اشترِ لي قهوة";
+"Support ThreadsPulse on Ko-fi" = "ادعم ThreadsPulse على Ko-fi";
+"About" = "حول";
+"Version" = "الإصدار";
+"Environment" = "البيئة";
+"Copy All Info" = "نسخ كل المعلومات";
+"Source Code on GitHub" = "الكود المصدري على GitHub";
+"Report a Problem" = "الإبلاغ على GitHub";
+"Author Info draws on lee-su-threads (MIT)" = "تعتمد معلومات الكاتب على lee-su-threads (MIT)";
+"Threads Version" = "إصدار Threads";
+"Bundle ID" = "معرّف الحزمة";
+"Device" = "الجهاز";
+"iOS Version" = "إصدار iOS";
+"Reset All Settings" = "إعادة ضبط جميع الإعدادات";
+"Reset All Settings?" = "إعادة ضبط جميع الإعدادات؟";
+"Reset" = "إعادة ضبط";
+
+/* Welcome Screen */
+
+"How to Open Settings" = "كيفية فتح إعدادات ThreadsPulse";
+"From Threads Settings" = "من إعدادات Threads";
+"Open Threads settings, then tap “Pulse” at the top right" = "افتح إعدادات Threads ثم اضغط على \"Pulse\" في أعلى اليمين";
+"Three-Finger Long Press" = "الضغط المطوّل بثلاثة أصابع";
+"Press anywhere with three fingers for 1 second" = "اضغط في أي مكان بثلاثة أصابع لمدة ثانية واحدة";
+"Long-Press the Home Tab" = "الضغط المطوّل على تبويب الرئيسية";
+"Long-press the Home tab at the bottom" = "اضغط مطوّلاً على تبويب الرئيسية في الأسفل";
+"You can see this screen again under Advanced" = "يمكنك رؤية هذه الشاشة مجدداً في إعدادات ThreadsPulse تحت متقدم";
+"Open ThreadsPulse Settings" = "فتح إعدادات ThreadsPulse";
+"Maybe Later" = "ربما لاحقاً";
+"Welcome to ThreadsPulse" = "أهلاً بك في ThreadsPulse";
+"ThreadsPulse is installed and running" = "ThreadsPulse مثبَّت ويعمل";
+"What's New" = "الجديد";
+"See what's new in this version" = "اطّلع على المستجدات في هذا الإصدار";
+"What's New in ThreadsPulse %@" = "الجديد في ThreadsPulse %@";
+"Updated to the latest version" = "تم التحديث إلى أحدث إصدار";
+"Get Started" = "ابدأ الآن";
+
+/* Updates */
+"Check for Updates Automatically" = "التحقق التلقائي من التحديثات";
+"Checks GitHub once a day and lets you know when a new version is out" = "يتحقق من GitHub مرة يومياً ويُعلمك عند توفر إصدار جديد";
+"Check for Updates" = "التحقق من التحديثات";
+"Checking for updates…" = "جارٍ التحقق من التحديثات…";
+"Couldn't check for updates. Try again later." = "تعذّر التحقق من التحديثات. حاول مجدداً لاحقاً.";
+"You're on the latest version" = "أنت على أحدث إصدار";
+"ThreadsPulse %@ Is Available" = "ThreadsPulse %@ متاح";
+"You're on %@" = "إصدارك الحالي %@";
+"Skip This Version" = "تخطي هذا الإصدار";
+"Later" = "لاحقاً";
+
+/* Download manager */
+"Download Manager" = "مدير التنزيل";
+"Keep Copies in ThreadsPulse" = "الاحتفاظ بنسخ في ThreadsPulse";
+"Downloaded files are also kept here, so you can preview, share or save them again. Uses storage on your iPhone." = "تُحفظ الملفات المنزّلة هنا أيضاً لمعاينتها أو مشاركتها أو حفظها مجدداً. يستخدم مساحة على جهاز iPhone";
+"Downloading" = "جارٍ التنزيل";
+"Queue" = "قائمة الانتظار";
+"Paused" = "متوقف";
+"Library" = "المكتبة";
+"Off" = "معطّل";
+"Pause Queue" = "إيقاف قائمة الانتظار";
+"Resume Queue" = "استئناف قائمة الانتظار";
+"Reorder Queue" = "إعادة ترتيب قائمة الانتظار";
+"Retry All Failed" = "إعادة المحاولة لجميع الفاشلة";
+"Retry Failed Items" = "إعادة المحاولة للعناصر الفاشلة";
+"Retry" = "إعادة المحاولة";
+"Download Again" = "تنزيل مجدداً";
+"Open Post" = "فتح المنشور";
+"Delete Record" = "حذف السجل";
+"Remove from Queue" = "إزالة من قائمة الانتظار";
+"Clear History" = "مسح السجل";
+"Clear History?" = "مسح السجل؟";
+"Files kept in the Library are deleted too. Photos is not affected." = "تُحذف أيضاً الملفات المحفوظة في المكتبة. لا يتأثر تطبيق الصور";
+"Clear" = "مسح";
+"Delete" = "حذف";
+"Delete All Files" = "حذف جميع الملفات";
+"Delete All Files?" = "حذف جميع الملفات؟";
+"Download history stays. Photos is not affected." = "يبقى سجل التنزيل. لا يتأثر تطبيق الصور";
+"Cancelled" = "تم الإلغاء";
+"No downloads yet" = "لا توجد تنزيلات بعد";
+"Downloads appear here, including failed ones you can retry." = "تظهر التنزيلات هنا، بما فيها الفاشلة التي يمكن إعادة محاولتها";
+"No files yet" = "لا توجد ملفات بعد";
+"Turn on Keep Copies to save files here as you download." = "فعّل الاحتفاظ بنسخ لحفظ الملفات هنا أثناء التنزيل";
+"The queue is paused. The current download finishes first." = "قائمة الانتظار متوقفة. التنزيل الحالي يكتمل أولاً.";
+"Download links can expire after a few days. If retrying fails, open the post and download it again." = "قد تنتهي صلاحية روابط التنزيل بعد أيام قليلة. إن فشلت إعادة المحاولة، افتح المنشور ونزّله مجدداً.";
+"Added to queue (paused)" = "أُضيف إلى قائمة الانتظار (متوقفة)";
+"%ld items · %@" = "%ld عنصر · %@";
+"1 photo" = "صورة واحدة";
+"%ld photos" = "%ld صورة";
+"1 video" = "فيديو واحد";
+"%ld videos" = "%ld فيديو";
+"Post %@" = "منشور %@";
+"Profile Picture" = "صورة الملف الشخصي";
+"Yesterday" = "أمس";
+"Share" = "مشاركة";
+"Save to Photos" = "حفظ في الصور";
+"%ld in queue" = "%ld في قائمة الانتظار";
+"Waiting to convert…" = "جارٍ الانتظار للتحويل…";
+"Today" = "اليوم";
+"%@ total" = "%@ المجموع";
+"Video conversion finished (%ld saved)" = "اكتمل تحويل الفيديو (%ld تم حفظها)";
+"History Retention" = "الاحتفاظ بالسجل";
+"Unlimited" = "غير محدود";
+"50 Items" = "50 عنصراً";
+"100 Items" = "100 عنصر";
+"30 Days" = "30 يوماً";
+"Automatically cleans oldest download history, thumbnails & copies kept in ThreadsPulse. Never deletes files saved in Photos." = "يحذف تلقائياً أقدم سجلات التنزيل والصور المصغّرة والنسخ المحفوظة في ThreadsPulse. لا يحذف أبداً الملفات المحفوظة في الصور";
+"Content Filters" = "فلاتر المحتوى";
+"Hide New Accounts" = "إخفاء الحسابات الجديدة";
+"Hide feed posts from accounts joined within the last 2 months (requires Author Info)" = "إخفاء منشورات الخلاصة من الحسابات المنضمة خلال الشهرين الماضيين (يتطلب معلومات الكاتب)";
+"Muted Keywords" = "الكلمات المكتومة";
+"Muted keywords saved" = "تم حفظ الكلمات المكتومة";
+"Download Thread" = "تنزيل المحادثة";
+"Queued %lu media items from thread" = "تم إضافة %lu عنصر وسائط من المحادثة إلى قائمة الانتظار";
+"Open Profile" = "فتح الملف الشخصي";
+"%lu found" = "%lu تم إيجاده";
+"Stop and Download Found Items" = "إيقاف وتنزيل العناصر الموجودة";
+"Thread Download Button" = "زر تنزيل المحادثة";
+"Adds a button to the top-right of a thread page. Tap it to collect every photo and video in the thread, replies included, and download them. Progress shows under the top bar; tap the button or the progress label while working to stop or cancel. Long-press the button to open the download manager." = "يُضيف زراً في أعلى يمين صفحة المحادثة. اضغط عليه لجمع جميع الصور ومقاطع الفيديو في المحادثة شاملاً الردود وتنزيلها. يظهر التقدم أسفل الشريط العلوي؛ اضغط على الزر أو تسمية التقدم أثناء العمل للإيقاف أو الإلغاء. اضغط مطوّلاً على الزر لفتح مدير التنزيل";
+"Show" = "إظهار";
+"1 post hidden" = "منشور واحد مخفي";
+"New account" = "حساب جديد";
+"Keyword \"%@\"" = "الكلمة \"%@\"";
+"Cleared %@ of cache" = "تم مسح %@ من التخزين المؤقت";
+"Frees space used by images and videos. Your login and settings are kept" = "يُحرّر المساحة المستخدمة بالصور ومقاطع الفيديو. تبقى بياناتك وإعداداتك محفوظة";
+"Threads closes, and the cache is cleared when you open it again." = "يُغلق Threads وتُمسح ذاكرة التخزين المؤقت عند فتحه مجدداً.";
+"Clear and Close" = "مسح وإغلاق";
+"Clear %@ of Cache?" = "مسح %@ من التخزين المؤقت؟";
+"Search settings" = "بحث في الإعدادات";
+"Search Results" = "نتائج البحث";
+"No matching settings" = "لا توجد إعدادات مطابقة";
+"Search @author or post code" = "ابحث عن @كاتب أو رمز المنشور";
+"All" = "الكل";
+"Videos" = "فيديوهات";
+"Photos" = "صور";
+"Copy Post Link" = "نسخ رابط المنشور";
+"Post link copied" = "تم نسخ رابط المنشور";
+"Share Kept Files" = "مشاركة الملفات المحفوظة";
+"Reset Hit Counts" = "إعادة ضبط عدادات التطابق";
+"Clear All Rules" = "مسح جميع القواعد";
+"Clear All Rules?" = "مسح جميع القواعد؟";
+"No muted rules yet.\nTap + to add a keyword, @username, or /regex/." = "لا توجد قواعد كتم بعد.\nاضغط + لإضافة كلمة، أو @اسم_مستخدم، أو /regex/.";
+"Add Muted Rule" = "إضافة قاعدة كتم";
+"Supports plain keywords, @username to mute an author, or /regex/ patterns. Separate several with commas to add them at once." = "يدعم الكلمات العادية، و@اسم_مستخدم لكتم كاتب، أو أنماط /regex/. افصل عدة قواعد بفواصل لإضافتها دفعةً واحدة.";
+"e.g. giveaway, @spammer, /promo\\d+/" = "مثال: giveaway, @spammer, /promo\\d+/";
+"Add" = "إضافة";
+"Keyword" = "كلمة";
+"Author" = "كاتب";
+"Regex" = "Regex";
+"%@ · %ld hits" = "%@ · %ld تطابق";
+"Muted %@" = "تم كتم %@";
+"Organize Albums by @Author" = "تنظيم الألبومات حسب @الكاتب";
+"Create a separate Photos album for each @author instead of a single \"Threads\" album." = "إنشاء ألبوم صور منفصل لكل @كاتب بدلاً من ألبوم واحد \"Threads\"";
+"Select Text" = "تحديد النص";
+"Copy All" = "نسخ الكل";
+"Quick Translate" = "ترجمة سريعة";
+"Copy Text" = "نسخ النص";
+"Mute %@" = "كتم %@";
+"Mute Keyword…" = "كتم كلمة…";
+"Enter a keyword from this post to mute:" = "أدخل كلمة من هذا المنشور لكتمها:";
+"Keyword or /regex/" = "كلمة أو /regex/";
+"Post Text" = "نص المنشور";
+"This post has no text" = "هذا المنشور لا يحتوي على نص";
+"Regex Examples" = "أمثلة Regex";
+"Tap an example to add it. A regex goes between two slashes; | means \"or\"." = "اضغط على مثال لإضافته. يوضع الـ regex بين شرطتَين مائلتَين؛ | تعني \"أو\".";
+"/giveaway|free gift|DM me/" = "/giveaway|free gift|DM me/";
+"Any one of these words (| means \"or\")" = "أي كلمة من هذه الكلمات (| تعني \"أو\")";
+"/DM.{0,5}(earn|income)/" = "/DM.{0,5}(earn|income)/";
+"\"DM\" followed within 5 characters by \"earn\" or \"income\"" = "\"DM\" متبوعةً بـ \"earn\" أو \"income\" خلال 5 محارف";
+"/(LINE|WhatsApp)\\s*ID/" = "/(LINE|WhatsApp)\\s*ID/";
+"\"LINE ID\" or \"WhatsApp ID\", with or without a space" = "\"LINE ID\" أو \"WhatsApp ID\"، بمسافة أو بدونها";
+"/save\\s*\\d+/" = "/save\\s*\\d+/";
+"\"save\" followed by a number, e.g. \"save 50\", \"save50\"" = "\"save\" متبوعةً برقم، مثل \"save 50\" أو \"save50\"";
+"/https?:\\/\\/\\S+/" = "/https?:\\/\\/\\S+/";
+"Posts that contain a link" = "المنشورات التي تحتوي على رابط";
+"Already added" = "مضافة مسبقاً";
+"Invalid regex: %@" = "Regex غير صالح: %@";
+"Hide feed posts and replies containing these words, from these @authors or matching /regex/ patterns" = "يخفي منشورات الخلاصة والردود التي تحتوي على هذه الكلمات، أو من هؤلاء @الكتّاب، أو المطابقة لأنماط /regex/";
+"%lu rules" = "%lu قاعدة";
+"None" = "لا شيء";
+"Mute Permanently" = "كتم دائم";
+"Mute for 24 Hours" = "كتم لمدة 24 ساعة";
+"Mute for 7 Days" = "كتم لمدة 7 أيام";
+"%ld min left" = "%ld دقيقة متبقية";
+"%ld h left" = "%ld ساعة متبقية";
+"%ld d left" = "%ld يوم متبقٍ";
+"Hidden today: %ld" = "مخفي اليوم: %ld";
+"Today %ld posts were hidden, most often for %@." = "اليوم تم إخفاء %ld منشور، معظمها بسبب %@.";
+"Today %ld posts were hidden." = "اليوم تم إخفاء %ld منشور.";
+"Join the Telegram Group" = "انضم إلى مجموعة Telegram";
+"New" = "جديد";
+"Show This Post" = "إظهار هذا المنشور";
+"Mute for 24 Hours Only" = "كتم لمدة 24 ساعة فقط";
+"%@ is now muted for 24 hours" = "%@ مكتوم الآن لمدة 24 ساعة";
+"Manage Muted Rules" = "إدارة قواعد الكتم";
+"Delete This Rule" = "حذف هذه القاعدة";
+"Rule deleted. Other posts it hid come back when the feed refreshes." = "تم حذف القاعدة. ستظهر المنشورات الأخرى التي أخفتها عند تحديث الخلاصة.";
+"Long-press for photos only, videos only, the post text or the download manager" = "اضغط مطوّلاً للصور فقط، أو الفيديوهات فقط، أو نص المنشور، أو مدير التنزيل";
+"Tap to download the whole thread. Long-press for the download manager" = "اضغط لتنزيل المحادثة كاملة. اضغط مطوّلاً لمدير التنزيل";
+"Long-press “⋯” to select, translate, copy or mute the post text" = "اضغط مطوّلاً على \"⋯\" لتحديد نص المنشور أو ترجمته أو نسخه أو كتمه";
+"%ld muted rules" = "%ld قاعدة كتم";
+"%ld authors" = "%ld كاتب";
+"Also Include When Exporting" = "تضمين أيضاً عند التصدير";
+"Muted Rules" = "قواعد الكتم";
+"Keywords, @authors and /regex/ rules, with how long each is muted" = "الكلمات و@الكتّاب وقواعد /regex/ مع مدة الكتم لكل منها";
+"Authors already read, so they don't have to be read again after reinstalling" = "الكتّاب المقروؤون مسبقاً، لتفادي إعادة قراءتهم بعد إعادة التثبيت";
+"Export your settings to a file, and import it after reinstalling or on another device." = "صدّر إعداداتك إلى ملف واستورده بعد إعادة التثبيت أو على جهاز آخر. تُضاف قواعد الكتم والكتّاب إلى الموجودة عند الاستيراد. تُحفظ معلومات الكاتب حتى 60 يوماً (7 أيام للكتّاب بلا موقع) ولا تُستورد المدخلات القديمة، لذا صدّر مجدداً قُبيل إعادة التثبيت.";
+
+/* Saved files */
+"Tap: playing music" = "الضغط: تشغيل موسيقى";
+"Disable Music Autoplay" = "تعطيل التشغيل التلقائي للموسيقى";
+"Music added to posts won't play by itself; tap the music to play it" = "الموسيقى المضافة إلى المنشورات لن تُشغَّل تلقائياً؛ اضغط على الموسيقى لتشغيلها";
+"Show Video Time" = "إظهار وقت الفيديو";
+"Shows the current time and length above the progress bar of a video" = "يُظهر الوقت الحالي والمدة الكلية أعلى شريط تقدم الفيديو";
+"Time Style" = "نمط الوقت";
+"Left" = "يسار";
+"Right" = "يمين";
+"Remaining" = "المتبقي";
+"Split" = "منقسم";
+"Left and Right show 0:12 / 1:30 on that side; Remaining shows -1:18 on the right; Split shows 0:12 on the left and 1:30 on the right" = "يسار / يمين: يعرض 0:12 / 1:30 على الجانب المحدد\nالمتبقي: يعرض -1:18 على اليمين\nمنقسم: 0:12 على اليسار، 1:30 على اليمين";
+"Music autoplay blocked" = "تم حجب التشغيل التلقائي للموسيقى";
+"Save Cover Photo" = "حفظ صورة الغلاف";
+"Cover Photo" = "صورة الغلاف";
+"Files are named from the post's author, time and code. The name shows in Photos info and when you share or export" = "تُسمَّى الملفات من كاتب المنشور ووقته ورمزه. يظهر الاسم في معلومات الصور وعند المشاركة أو التصدير";
+"File Name Format" = "تنسيق اسم الملف";
+"Preview" = "معاينة";
+"Parts" = "أجزاء";
+"Separator" = "فاصل";
+"Date Format" = "تنسيق التاريخ";
+"Tap a part to turn it on or off, and drag ≡ to change the order." = "اضغط على جزء لتفعيله أو تعطيله، واسحب ≡ لتغيير الترتيب.";
+"@Author" = "@الكاتب";
+"Post Date" = "تاريخ المنشور";
+"Post Time" = "وقت المنشور";
+"Post Code" = "رمز المنشور";
+"Number" = "رقم";
+"Country" = "البلد";
+"\"Threads\"" = "\"Threads\"";
+"Only when a post has more than one file" = "فقط عندما يحتوي المنشور على أكثر من ملف";
+"Only when Author Info has already read it" = "فقط عندما قرأت معلومات الكاتب مسبقاً";
+"Space" = "مسافة";
+"Reset to Default" = "إعادة ضبط إلى الافتراضي";
+"Taiwan" = "تايوان";
+"Saved Files" = "الملفات المحفوظة";
+"Warn About Duplicates" = "التحذير من التكرارات";
+"Before downloading a post that's already in the download history, ask whether to download it again" = "قبل تنزيل منشور موجود مسبقاً في سجل التنزيل، يسأل عمّا إذا كان ينبغي تنزيله مجدداً";
+"Name Files From Post" = "تسمية الملفات من المنشور";
+"Use Post Time as Date" = "استخدام وقت المنشور كتاريخ";
+"Photos and videos are dated when the post was published, so they sort by post time in Photos" = "تُؤرَّخ الصور ومقاطع الفيديو بوقت نشر المنشور لترتيبها حسب وقت المنشور في الصور";
+"Already Downloaded" = "تم التنزيل مسبقاً";
+"This post is already in the download queue." = "هذا المنشور موجود بالفعل في قائمة التنزيل.";
+"You downloaded this post on %@." = "لقد نزّلت هذا المنشور بتاريخ %@.";
+"Open Download Manager" = "فتح مدير التنزيل";
+
+/* Clear cache page */
+"Temporary Files" = "الملفات المؤقتة";
+"Network Cache" = "ذاكرة التخزين المؤقت للشبكة";
+"ThreadsPulse Download Leftovers" = "متبقيات تنزيلات ThreadsPulse";
+"Image Cache" = "ذاكرة التخزين المؤقت للصور";
+"Video Cache" = "ذاكرة التخزين المؤقت للفيديو";
+"Other Threads Cache" = "ذاكرة التخزين المؤقت الأخرى لـ Threads";
+"Files Threads leaves behind while opening and sharing" = "ملفات يتركها Threads أثناء الفتح والمشاركة";
+"Server responses Threads has saved" = "ردود الخادم التي حفظها Threads";
+"Left over from downloads and conversions. Files kept in the download manager aren't touched" = "متبقيات من التنزيلات والتحويلات. لا تُمسّ الملفات المحفوظة في مدير التنزيل";
+"Profile pictures and photos you've viewed" = "صور الملفات الشخصية والصور التي شاهدتها";
+"Videos and audio you've played" = "الفيديوهات والملفات الصوتية التي شغّلتها";
+"Feed data and other files Threads keeps" = "بيانات الخلاصة والملفات الأخرى التي يحتفظ بها Threads";
+"%@ selected" = "%@ محدّد";
+"Measuring…" = "جارٍ القياس…";
+"%@ in total" = "%@ المجموع";
+"Cleared Right Away" = "تُمسح فوراً";
+"Cleared After Reopening Threads" = "تُمسح بعد إعادة فتح Threads";
+"Good to Know" = "معلومة مفيدة";
+"Temporary files and download leftovers can't be cleared while a download is in progress." = "لا يمكن مسح الملفات المؤقتة ومتبقيات التنزيل أثناء جريان تنزيل.";
+"Threads is using these while it runs, so it closes and finishes clearing them the next time you open it." = "يستخدمها Threads أثناء تشغيله، لذا يُغلق ويكمل مسحها عند فتحه مجدداً.";
+"Your login, settings, drafts and download history aren't cleared." = "لا تُمسح بياناتك وإعداداتك ومسوّداتك وسجل التنزيل.";
+"Right after clearing, images and videos load a little slower while Threads downloads them again." = "بعد المسح مباشرةً، تُحمَّل الصور ومقاطع الفيديو بشكل أبطأ قليلاً ريثما يُعيد Threads تنزيلها.";
+"Clear %@" = "مسح %@";
+"Copy Folder List" = "نسخ قائمة المجلدات";
+
+/* Post time format */
+"Relative Time" = "الوقت النسبي";
+"Weekday" = "يوم الأسبوع";
+"Date" = "التاريخ";
+"Time" = "الوقت";
+"Year" = "السنة";
+"Never" = "أبداً";
+"Earlier Years" = "السنوات الماضية";
+"Always" = "دائماً";
+"Threads' own time, like 3h" = "وقت Threads الخاص، مثل 3h";
+"Right before or after Time, the two are shown together" = "قبل الوقت أو بعده مباشرةً، يُعرضان معاً";
+"Tap a part to turn it on or off, and drag ≡ to change the order. With only Relative Time on, Threads shows its own time." = "اضغط على جزء لتفعيله أو تعطيله، واسحب ≡ لتغيير الترتيب. عند تفعيل الوقت النسبي فقط، يعرض Threads وقته الخاص.";
+"After a change, reopen Threads to apply it to every post." = "بعد أي تغيير، أعد فتح Threads لتطبيقه على جميع المنشورات.";
+"Debug Log" = "سجل التصحيح";
+"No debug log yet. Turn on Debug Hints in Advanced, reproduce the problem, then come back here to share it." = "لا يوجد سجل تصحيح بعد. فعّل تلميحات التصحيح من «متقدم»، وكرّر المشكلة، ثم عُد إلى هنا لمشاركته.";
+"%ld lines, %@. Includes Debug Hints, author info diagnostics and device details. It stays on your device until you share it." = "%ld سطر، %@. يتضمن تلميحات التصحيح وتشخيص معلومات المؤلف وبيانات الجهاز. لا يغادر جهازك حتى تشاركه.";
+"Debug log cleared" = "تم مسح سجل التصحيح";
+"Font" = "الخط";
+"System Font" = "خط النظام";
+"Search Fonts" = "البحث عن خطوط";
+"Imported Fonts" = "الخطوط المستوردة";
+"iOS Fonts" = "خطوط iOS";
+"Parts drawn by iOS, such as the keyboard and system menus, keep the system font." = "الأجزاء التي يرسمها iOS، مثل لوحة المفاتيح وقوائم النظام، تبقى بخط النظام.";
+"Supports .ttf, .otf and .ttc files. Import every weight of a family (such as Regular and Bold) so bold text stays bold; a variable font covers all weights in one file." = "يدعم ملفات .ttf و.otf و.ttc. استورد كل أوزان العائلة (مثل Regular وBold) ليبقى النص العريض عريضًا؛ الخط المتغير يضم كل الأوزان في ملف واحد.";
+"Every conversation on Threads starts here. 0123456789" = "كل محادثة على Threads تبدأ من هنا. 0123456789";
+"Display Name" = "الاسم المعروض";
+"Import Font Files…" = "استيراد ملفات خطوط…";
+"Restart Threads to Apply?" = "إعادة تشغيل Threads للتطبيق؟";
+"Threads closes; the new font is used when you open it again." = "سيُغلق Threads، وسيُستخدم الخط الجديد عند فتحه مرة أخرى.";
+"Restart Now" = "إعادة التشغيل الآن";
+"%ld files couldn't be added. They may not be fonts." = "تعذّرت إضافة %ld من الملفات. قد لا تكون خطوطًا.";
+"Added %@" = "تمت إضافة %@";
+"Text Size" = "حجم النص";
+"Larger text may be cut off in some places." = "قد يُقتطع النص الأكبر في بعض الأماكن.";
+"Close Threads to Apply" = "إغلاق Threads للتطبيق";
+"Rename" = "إعادة التسمية";
+"Each import is kept on its own, even when fonts share a name. Touch and hold one to pick its variant, rename or delete it." = "يُحفظ كل استيراد على حدة، حتى إن تشابهت أسماء الخطوط. المس مطولًا لاختيار النسخة الإقليمية أو إعادة التسمية أو الحذف.";
+"Outline" = "إطار";
+"Draws a rounded outline around the info. When off, it's plain gray text like the post time." = "يرسم إطارًا مستديرًا حول المعلومات. عند إيقافه تظهر كنص رمادي مثل وقت النشر.";
+"Use an iOS font or import your own for text in Threads, and change the text size" = "استخدم خطًا من iOS أو خطًا تستورده بنفسك لنصوص Threads، وغيّر حجم النص";
+"Reads faster and more reliably and is kept for up to 60 days; the outline can now be turned off" = "تُقرأ بشكل أسرع وأكثر ثباتًا وتُحفظ حتى 60 يومًا، ويمكن الآن إيقاف الإطار";
+"If Author Info's outline doesn't suit a font, turn off Outline in Author Info." = "إذا لم يتناسب إطار معلومات الكاتب مع الخط، يمكنك إيقاف «إطار» من «معلومات الكاتب».";
+"This hour's reading quota is used up, resumes in %ld min" = "نفدت حصة القراءة لهذه الساعة، يُستأنف بعد %ld دقيقة";
+"Today's reading quota is used up, resumes in about %ld h" = "نفدت حصة القراءة لليوم، يُستأنف بعد %ld ساعة تقريبًا";
+"Paused after several failed reads in a row, resumes in %ld min" = "متوقف مؤقتًا بعد عدة محاولات قراءة فاشلة متتالية، يُستأنف بعد %ld دقيقة";
+"Now also in Russian and Arabic" = "أُضيفت اللغتان الروسية والعربية";
+"Debug Hints are also saved to a file in About, ready to share when you report a problem" = "تُحفظ تلميحات التصحيح أيضًا في ملف ضمن «حول»، جاهز للمشاركة عند الإبلاغ عن مشكلة";
