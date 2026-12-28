@@ -1,2 +1,14 @@
 libvpx commit 6f4dbb1bc6803cbcdb7f54bd1c11a6228b717705 (2026-11-12)
-Built for arm64-apple-ios15.0, VP9 decoder only: --disable-vp8 --disable-vp9-encoder --enable-vp9-highbitdepth --enable-multithread --disable-runtime-cpu-detect
+Built for arm64-apple-ios15.0, VP9 decoder only, Clang 11.1.0, iPhoneOS16.5.sdk.
+Use libvpx native runtime CPU detection. Armv8-A NEON is the baseline.
+DotProd and I8MM are enabled only in their specialized objects. Keep
+runtime dispatch enabled so older devices never assume I8MM support.
+
+Configure preset: arm64-linux-gcc with CC/CXX/LD set to Clang targeting
+arm64-apple-ios15.0 -march=armv8-a -isysroot <iPhoneOS16.5.sdk>, AR=llvm-ar.
+--disable-vp8 --disable-vp9-encoder --enable-vp9-decoder --disable-examples
+--disable-tools --disable-docs --disable-unit-tests --enable-pic
+--enable-runtime-cpu-detect --enable-multithread --enable-vp9-highbitdepth
+--disable-webm-io --disable-libyuv --enable-neon --enable-neon-dotprod
+--enable-neon-i8mm --disable-sve --disable-sve2
+Build: make HAVE_GNU_STRIP=no libvpx.a

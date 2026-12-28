@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.36.0**
+Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.38.0**
 
 不需要越獄：用 GitHub Actions 就能編譯出注入好的 Threads IPA，再用自己的簽名工具安裝。
 
@@ -72,7 +72,7 @@ Threads（`com.burbn.barcelona`）的 iOS 增強插件。目前版本：**1.36.0
 | | 串文時間格式 | 自訂組合：相對時間、星期、日期、時間可各自開關並拖曳排序，可選分隔符號、年份顯示方式、星期簡寫或全名與是否顯示秒，並有即時預覽（例如 `3 小時 · 11月27日 15:59`） |
 | | 字體 | Threads 的文字改用 iOS 內建字體，或匯入自己的 .ttf / .otf / .ttc 檔，粗細對應到字體家族中最接近的字重（支援可變字體）。每次匯入分開保存，名稱相同的字體（例如多個 PingFang）也能同時保留；長按可選地區版本（TC / HK / SC）、重新命名或刪除。同一頁可調整文字大小（80%–130%）。重新啟動 Threads 後生效 |
 | | 固定底部標籤列 | 滑動時底部標籤列不會自動隱藏 |
-| | 液態玻璃底部標籤列 | iOS 18 以前：底部標籤列和浮動的「＋」按鈕改為透明玻璃，類似 iOS 26（預設關閉）。iOS 17 起邊緣會折射後面的畫面，iOS 16 是霧面玻璃 |
+| | 液態玻璃底部標籤列 | iOS 18 以前：底部標籤列和浮動的「＋」按鈕改為透明玻璃，類似 iOS 26（預設關閉）。iOS 17 起邊緣會折射後面的畫面，iOS 16 是霧面玻璃。手指在標籤列上左右滑，選取的底色會浮起來變成透鏡跟著手指，放開就打開那個分頁 |
 | | 略過開啟動畫 | 開啟 App 時不顯示 Threads 標誌動畫（預設關閉） |
 | | 複製個人檔案資訊 | 在個人檔案長按姓名、用戶名稱、個人簡介或大頭貼，即可複製相關資訊 |
 | | 串文內容選單 | 長按串文右上角「⋯」，或從下載按鈕選單選「串文內容」：選取文字、快速翻譯、複製全文、屏蔽作者或關鍵字；引用的串文會讀取被引用者的內容 |
@@ -220,7 +220,10 @@ ThreadsPulse/
 ├── control                         套件資訊
 ├── ThreadsPulse.plist              注入目標（com.burbn.barcelona）
 ├── Tweak.x                         所有 hook（Logos）
-├── TPGlass.x/.h, TPGlassMesh.h     iOS 26 以前的液態玻璃底部標籤列與固定底部標籤列
+├── TPGlass.x/.h                    iOS 26 以前的液態玻璃底部標籤列與固定底部標籤列
+├── TPGlassView.m/.h, TPGlassMesh.h 玻璃本身
+├── TPTabLens.m/.h                  選取的底色，以及跟著手指滑動的透鏡
+├── TPLensMotion.h, TPLensDraw.h    透鏡的動作與繪製
 ├── TPPrefs.h/.m                    設定存取、預設值、匯出匯入
 ├── TPURLCleaner.h/.m               移除網址追蹤碼
 ├── TPDownloader.h/.m               網址選擇、下載、WebP→JPEG、DASH 1080p（合併／VP9、AV1 轉檔）、診斷報告
@@ -236,6 +239,7 @@ ThreadsPulse/
 ├── TPLocalization.h/.m             TPL() 多語系
 ├── TPSideloadFix.h/.m              側載相容修正（鑰匙圈、App 群組）
 ├── TPUpdateChecker.h/.m            從 GitHub Releases 檢查新版本
+├── TPVersionOrder.h                版本號比較（含測試版）
 ├── vendor/libvpx/                  預先編譯的 VP9 解碼器（arm64 iOS 靜態函式庫）、標頭檔、授權
 ├── vendor/dav1d/                   預先編譯的 AV1 解碼器（arm64 iOS 靜態函式庫）、標頭檔、授權
 ├── TPLog.h/.m                      除錯紀錄檔
@@ -284,7 +288,7 @@ ThreadsPulse/
 - **下拉重新整理**：在首頁的 `scrollViewDidScroll:` 裡，使用者拖動時不讓位置超過頂端，下拉元件就不會觸發。
 - **點首頁標籤**：新版分頁列（`BCNLucentTabBarCoordinator`）重複點選同一分頁時，先判斷首頁是否在頂端，再依開關決定是否讓 Threads 處理這次點擊（`tabBarController:shouldSelectTab:`、`didSelectTab:previousTab:`、`handleTabBarDoubleTap:`）。舊版分頁列（`BCNLegacyTabBarController`）的判斷在 Swift 裡攔不到，改成記下點擊時間，1 秒內攔截首頁的往上捲動與重新整理；這組備援 hook 只在第一次點舊版分頁列時才啟用。
 - **固定底部標籤列**：iOS 26 不讓 `BCNLucentTabBarCoordinator` 收到 `scrollViewDidScroll:`／`scrollViewDidEndScrolling:`，並把 `tabBarMinimizeBehavior` 設為 never。較舊的系統（`TPGlass.x`）則讓 `BCNRootViewController` 的 `moveDownTabBarToOffset:percentTransitioned:` 一律收到 0，並隱藏標籤列後面的浮動「＋」。
-- **液態玻璃底部標籤列**（`TPGlass.x`，這個開關和「固定底部標籤列」都關閉時，以及 iOS 26 起，都不掛任何 hook）：`IGTabBar` 的大小不變，所以各頁的留白和滑動時隱藏都照舊；只把它自己的底色清掉，在按鈕後面放一塊玻璃膠囊，並在 Threads 排版後把按鈕移進膠囊；膠囊旁邊和下方的點擊會交給底下的串文。`BCNFloatingButton` 的 `backgroundView` 裡放同樣的玻璃，圖示改用文字顏色；首頁的按鈕平常停在底部列後面，底部列滑走時才淡入。iOS 17 起玻璃是 `CABackdropLayer` 加上模糊、飽和度濾鏡和 mesh transform，靠近邊緣的地方改取更內側的畫面（`TPGlassMesh.h`）；iOS 15、16 或缺少這些私有類別的系統改用 `UIVisualEffectView`。兩種都由系統合成，每一格畫面都不需要額外工作。開啟「降低透明度」時變成實心；Threads 自己的特殊外觀（Threads 95）維持原樣。
+- **液態玻璃底部標籤列**（`TPGlass.x`，這個開關和「固定底部標籤列」都關閉時，以及 iOS 26 起，都不掛任何 hook）：`IGTabBar` 的大小不變，所以各頁的留白和滑動時隱藏都照舊；只把它自己的底色清掉，在按鈕後面放一塊玻璃膠囊，並在 Threads 排版後把按鈕移進膠囊；膠囊旁邊和下方的點擊會交給底下的串文。`BCNFloatingButton` 的 `backgroundView` 裡放同樣的玻璃，圖示改用文字顏色；首頁的按鈕平常停在底部列後面，底部列滑走時才淡入。iOS 17 起玻璃是 `CABackdropLayer` 加上模糊、飽和度濾鏡和 mesh transform，靠近邊緣的地方改取更內側的畫面（`TPGlassView.m`、`TPGlassMesh.h`）；iOS 15、16 或缺少這些私有類別的系統改用 `UIVisualEffectView`。兩種都由系統合成，每一格畫面都不需要額外工作。滑動切換在 `TPTabLens.m`：`TPTabSlide` 從手指碰到標籤列就開始跟隨，橫向移動 7 pt 後才從按鈕手上接管觸控，所以點一下、點兩下和長按都照舊。透鏡浮起時，Threads 的圖示由空白遮罩蓋住，改由外掛繪製：透鏡外是空心圖示，透鏡裡是放大的實心圖示，邊緣有折射和彩色邊，上下露出一條頁面（手指按下時複製一次）。繪製用純 C（`TPLensDraw.h`），一張約 100 × 70 點，不用私有 API，各版本 iOS 看起來都一樣。動作由 `TPLensMotion.h` 計算，數值取自 iOS 26 標籤列的錄影；手指在的時候逐格計算，放開後一次算完整段落定，連同畫面交給系統播放，Threads 打開分頁時再忙也不會卡住。開啟「降低透明度」時變成實心；Threads 自己的特殊外觀（Threads 95）維持原樣。
 - **略過開啟動畫**：隱藏 `BCNLaunchAnimationView` 與 `BCNLaunchScreenAnimationViewController` 的畫面（Threads 透過遠端設定 `bcn_ios_native_launch_animation` 開啟的動畫），動態會直接顯示。iOS 在程式執行前顯示的啟動畫面無法更改。
 - **側載相容修正**：載入時存一筆測試資料到鑰匙圈，讀回系統實際指派的存取群組；Team ID 不是 Meta 的（`MH9GU9K5PX`）才啟用。改寫 App 本身各映像檔（主程式與 `Frameworks/`）符號指標表裡的 `SecItemAdd`／`CopyMatching`／`Update`／`Delete`，把 Threads 指定的群組換成實際可用的群組；`containerURLForSecurityApplicationGroupIdentifier:` 回傳 nil 時改用 `Library/ThreadsPulseAppGroups/<群組>`。Threads 沒有用 iCloud，所以不處理 CloudKit。
 - **通知修正**（`inject_ipa.py`，只有 sideload 版 IPA）：Threads 460 的通知延伸功能多了一個步驟 `ig_logged_out_suppression`，會到 App 群組 `group.com.burbn.instagram` 查收件帳號是否已登入，查不到就把內容換成「You have new notifications on Threads」。重新簽名後延伸功能打不開這個群組，所以每則通知都被換掉。打包時把「要不要執行這個步驟」的函式改成一律回傳 NO（8 個位元組），位置從延伸功能裡的步驟清單和函式表查出來，不是寫死的。

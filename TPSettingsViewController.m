@@ -2054,12 +2054,16 @@ static BOOL TPConditionUsesKey(NSArray *cond, NSString *key) {
 }
 
 - (NSDictionary *)rowAt:(NSIndexPath *)ip {
-    if (self.isSearching) return _searchResults[ip.row]; return [self visibleRowsInSection:ip.section][ip.row]; }
+    if (self.isSearching) return _searchResults[ip.row];
+    NSArray *rows = _shownRows[@(ip.section)] ?: [self visibleRowsInSection:ip.section];
+    return rows[ip.row];
+}
 
 // Rows that depend on a setting are inserted or removed individually. Reloading the whole
 // section cross-fades the old and new rows and leaves a visible ghost.
 - (void)refreshConditionalRowsForKey:(NSString *)key {
     if (self.isSearching) { [self runSearch]; return; }
+    if (!_shownRows) _shownRows = [NSMutableDictionary dictionary];
     for (NSInteger sec = 0; sec < (NSInteger)_sections.count; sec++) {
         BOOL footerAffected = TPConditionUsesKey(_sections[sec][@"footerIf"], key);
         BOOL rowsAffected = NO;
@@ -2080,6 +2084,7 @@ static BOOL TPConditionUsesKey(NSArray *cond, NSString *key) {
         UITableViewHeaderFooterView *fv = [self.tableView footerViewForSection:sec];
         BOOL footerNeedsReload = footerAffected && !fv && footer.length;
         [self.tableView performBatchUpdates:^{
+            self->_shownRows[@(sec)] = after;
             if (deletes.count) [self.tableView deleteRowsAtIndexPaths:deletes withRowAnimation:UITableViewRowAnimationFade];
             if (inserts.count) [self.tableView insertRowsAtIndexPaths:inserts withRowAnimation:UITableViewRowAnimationFade];
             if (footerAffected && fv) { fv.textLabel.text = footer; [fv setNeedsLayout]; }
@@ -2159,7 +2164,7 @@ static BOOL TPConditionUsesKey(NSArray *cond, NSString *key) {
         NSInteger idx = ((UISegmentedControl *)a.sender).selectedSegmentIndex;
         [TPPrefs setInteger:idx forKey:key];
         [TPUI hapticLight];
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf refreshConditionalRowsForKey:key]; });
+        [weakSelf refreshConditionalRowsForKey:key];
     }] forControlEvents:UIControlEventValueChanged];
     sc.translatesAutoresizingMaskIntoConstraints = NO;
     [cv addSubview:sc];
@@ -2617,7 +2622,7 @@ static const void *kTPSwitchKey = &kTPSwitchKey;
     if ([key isEqualToString:TPKeyGlass] || [key isEqualToString:TPKeyPinTabBar]) TPGlassReload();
     [TPUI hapticLight];
     [_header setEnabledCount:[self enabledFeatureCount]];
-    dispatch_async(dispatch_get_main_queue(), ^{ [self refreshConditionalRowsForKey:key]; });
+    [self refreshConditionalRowsForKey:key];
 }
 
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
@@ -2784,6 +2789,7 @@ static const void *kTPSwitchKey = &kTPSwitchKey;
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSData *data = urls.firstObject ? [NSData dataWithContentsOfURL:urls.firstObject] : nil;
+    NSInteger oldLang = [TPPrefs integerForKey:TPKeyLanguage];
     NSInteger rules = 0, authors = 0;
     NSInteger n = [TPPrefs importJSONData:data mutedRules:&rules authors:&authors];
     [[NSNotificationCenter defaultCenter] postNotificationName:TPThemeDidChangeNotification object:nil];
@@ -2795,6 +2801,12 @@ static const void *kTPSwitchKey = &kTPSwitchKey;
         if (rules) [msg appendFormat:@" · %@", [NSString stringWithFormat:TPL(@"%ld muted rules"), (long)rules]];
         if (authors) [msg appendFormat:@" · %@", [NSString stringWithFormat:TPL(@"%ld authors"), (long)authors]];
         [msg appendFormat:@"\n\n%@", TPSettingsRestartMessage()];
+        if ([TPPrefs integerForKey:TPKeyLanguage] != oldLang && self.navigationController.presentingViewController) {
+            [self.navigationController.presentingViewController dismissViewControllerAnimated:YES completion:^{
+                [TPSettingsViewController presentThen:^(UIViewController *settings) { TPAskRestart(settings, msg); }];
+            }];
+            return;
+        }
         TPAskRestart(self, msg);
     }
 }
@@ -2851,11 +2863,6 @@ static BOOL TPIsOwnTempName(NSString *name) {
     return [name hasPrefix:@"threads_"] || [name hasPrefix:@"tp_"] || [name hasPrefix:@"ThreadsPulse-"];
 }
 
-static NSString *TPStagingDir(void) {
-    NSString *as = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
-    return [as stringByAppendingPathComponent:@"ThreadsPulse/Downloads/Thumbs"];
-}
-
 // Items that can be cleared while Threads runs. Anything changed in the last 2 minutes is left
 // alone, in case Threads or a download is still writing it.
 static NSArray<NSString *> *TPLiveCachePaths(NSString *kind) {
@@ -2875,9 +2882,7 @@ static NSArray<NSString *> *TPLiveCachePaths(NSString *kind) {
             if (TPIsOwnTempName(name) == own) add(tmp, name);
     }
     if ([kind isEqualToString:@"tpdl"]) {
-        NSString *stage = TPStagingDir();
-        for (NSString *name in [fm contentsOfDirectoryAtPath:stage error:nil])
-            if ([name hasPrefix:@"stage_"]) add(stage, name);
+        [out addObjectsFromArray:[TPDownloadStore stagingLeftoversBefore:cutoff]];
     }
     return out;
 }

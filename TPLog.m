@@ -63,21 +63,29 @@ static NSInteger TPCountLines(NSData *d) {
     return n;
 }
 
+static unsigned long long gTPLogTrimAt = kTPLogMaxSize;
+
 // Keeps the newest kTPLogKeepSize bytes, starting at a line boundary. Runs on the log queue.
 static void TPLogTrim(void) {
     [gTPLogHandle closeFile];
     gTPLogHandle = nil;
     NSString *path = TPLogPath();
     NSData *all = [NSData dataWithContentsOfFile:path];
+    BOOL trimmed = NO;
     if (all.length > kTPLogKeepSize) {
         NSUInteger start = all.length - (NSUInteger)kTPLogKeepSize;
         const char *b = all.bytes;
         while (start < all.length && b[start - 1] != '\n') start++;
         NSData *tail = [all subdataWithRange:NSMakeRange(start, all.length - start)];
-        [tail writeToFile:path atomically:YES];
-        gTPLogLines = TPCountLines(tail);
+        if ([tail writeToFile:path atomically:YES]) {
+            gTPLogLines = TPCountLines(tail);
+            trimmed = YES;
+        }
+    } else {
+        trimmed = YES;
     }
     TPLogHandle();
+    gTPLogTrimAt = trimmed ? kTPLogMaxSize : (gTPLogSize + kTPLogKeepSize);
 }
 
 static void TPLogAppend(NSString *line) {
@@ -88,7 +96,7 @@ static void TPLogAppend(NSString *line) {
     @try { [h writeData:d]; } @catch (NSException *e) { return; }
     gTPLogSize += d.length;
     if (gTPLogLines >= 0) gTPLogLines += TPCountLines(d);
-    if (gTPLogSize > kTPLogMaxSize) TPLogTrim();
+    if (gTPLogSize > gTPLogTrimAt) TPLogTrim();
 }
 
 // localtime_r + snprintf: this is called from scrolling and download paths, where an
@@ -239,26 +247,33 @@ static NSString *TPPerfCountMethod(const char *clsName, const char *selName, _At
     const char *enc = method_getTypeEncoding(m);
     if (!TPPerfPlainType(ret) || n > 3 || (n == 3 && !(arg[0] == '^' || arg[0] == '@' || arg[0] == '*' || (arg[0] == 'r' && arg[1] == '^'))))
         return [NSString stringWithFormat:@"%s %s: not counted (types %s)", clsName, selName, enc ?: "?"];
-    __block IMP orig = NULL;
+    IMP resolved = method_getImplementation(m);
+    if (!resolved) return [NSString stringWithFormat:@"%s %s: no original", clsName, selName];
+    _Atomic(IMP) *origPtr = calloc(1, sizeof(_Atomic(IMP)));
+    if (!origPtr) return [NSString stringWithFormat:@"%s %s: oom", clsName, selName];
+    atomic_init(origPtr, resolved);
     IMP imp;
     if (n == 2) {
         imp = imp_implementationWithBlock(^uintptr_t(id self) {
             atomic_fetch_add_explicit(counter, 1, memory_order_relaxed);
-            return ((TPPerfIMP0)orig)(self, sel);
+            IMP fn = atomic_load_explicit(origPtr, memory_order_acquire);
+            return ((TPPerfIMP0)fn)(self, sel);
         });
     } else {
         imp = imp_implementationWithBlock(^uintptr_t(id self, void *a) {
             atomic_fetch_add_explicit(counter, 1, memory_order_relaxed);
-            return ((TPPerfIMP1)orig)(self, sel, a);
+            IMP fn = atomic_load_explicit(origPtr, memory_order_acquire);
+            return ((TPPerfIMP1)fn)(self, sel, a);
         });
     }
     // Added on the class itself if it only inherits the method, so the parent isn't changed.
     if (class_addMethod(cls, sel, imp, enc)) {
         Method parent = class_getInstanceMethod(class_getSuperclass(cls), sel);
-        orig = parent ? method_getImplementation(parent) : NULL;
-        if (!orig) return [NSString stringWithFormat:@"%s %s: no original", clsName, selName];
+        IMP parentImp = parent ? method_getImplementation(parent) : NULL;
+        if (parentImp) atomic_store_explicit(origPtr, parentImp, memory_order_release);
     } else {
-        orig = method_setImplementation(m, imp);
+        IMP prev = method_setImplementation(m, imp);
+        if (prev && prev != imp) atomic_store_explicit(origPtr, prev, memory_order_release);
     }
     return [NSString stringWithFormat:@"%s %s: counted", clsName, selName];
 }

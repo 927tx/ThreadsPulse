@@ -1,247 +1,13 @@
 #import "TPGlass.h"
 #import <UIKit/UIKit.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
-#import "TPGlassMesh.h"
+#import "TPGlassView.h"
 #import "TPLog.h"
 #import "TPPrefs.h"
-
-static BOOL TPSystemAtLeast(NSInteger major) {
-    return [NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){ major, 0, 0 }];
-}
+#import "TPTabLens.h"
 
 BOOL TPGlassSupported(void) { return !TPSystemAtLeast(26); }
-
-#pragma mark - What is behind the glass
-
-// Private Core Animation pieces, the same ones UIVisualEffectView is built on. The system
-// composites them, so a scrolling feed costs Threads nothing per frame. If anything is missing,
-// the glass falls back to a plain UIVisualEffectView.
-@interface NSObject (TPGlassPrivate)
-+ (id)filterWithType:(NSString *)type;
-+ (id)meshTransformWithVertexCount:(NSUInteger)vertexCount
-                          vertices:(TPGlassVertex *)vertices
-                         faceCount:(NSUInteger)faceCount
-                             faces:(TPGlassFace *)faces
-                depthNormalization:(NSString *)depthNormalization;
-- (void)setSubdivisionSteps:(int)steps;
-@end
-
-// Colors, rim and spacing of the tabs are measured on Threads' own glass tab bar in dark mode.
-static const CGFloat kTPGlassBlur = 8, kTPGlassSaturation = 1.6;
-
-static Class TPMeshClass(void) { return NSClassFromString(@"CAMutableMeshTransform"); }
-
-// Bending the edge needs iOS 17: the older systems get the frosted version.
-static BOOL TPGlassCanBend(void) {
-    static BOOL can;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        can = TPSystemAtLeast(17) && NSClassFromString(@"CABackdropLayer") &&
-              [NSClassFromString(@"CAFilter") respondsToSelector:@selector(filterWithType:)] &&
-              [TPMeshClass() respondsToSelector:@selector(meshTransformWithVertexCount:vertices:faceCount:faces:depthNormalization:)];
-    });
-    return can;
-}
-
-@interface TPBackdropView : UIView
-@end
-
-@implementation TPBackdropView {
-    CGSize _meshSize;
-    CGFloat _meshRadius;
-}
-
-+ (Class)layerClass { return NSClassFromString(@"CABackdropLayer") ?: CALayer.class; }
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = NO;
-        Class filter = NSClassFromString(@"CAFilter");
-        id saturate = [filter filterWithType:@"colorSaturate"], blur = [filter filterWithType:@"gaussianBlur"];
-        [saturate setValue:@(kTPGlassSaturation) forKey:@"inputAmount"];
-        [blur setValue:@(kTPGlassBlur) forKey:@"inputRadius"];
-        [blur setValue:@YES forKey:@"inputNormalizeEdges"];
-        if (saturate && blur) self.layer.filters = @[saturate, blur];
-        [self.layer setValue:@1 forKey:@"scale"];   // full resolution: the area is small
-        self.layer.rasterizationScale = UIScreen.mainScreen.scale;
-    }
-    return self;
-}
-
-- (void)bendForRadius:(CGFloat)radius {
-    CGSize size = self.bounds.size;
-    if (CGSizeEqualToSize(size, _meshSize) && radius == _meshRadius) return;
-    _meshSize = size;
-    _meshRadius = radius;
-    TPGlassVertex *vertices = calloc(kTPGlassMaxVertices, sizeof(TPGlassVertex));
-    TPGlassFace *faces = calloc(kTPGlassMaxFaces, sizeof(TPGlassFace));
-    CGFloat band = MIN(15, radius * 0.6);
-    int count = vertices && faces ? TPGlassBuildMesh(size.width, size.height, radius, band, band * 1.2, vertices, faces) : 0;
-    id mesh = count ? [TPMeshClass() meshTransformWithVertexCount:kTPGlassMaxVertices vertices:vertices
-                                                        faceCount:count faces:faces depthNormalization:@"none"] : nil;
-    if ([mesh respondsToSelector:@selector(setSubdivisionSteps:)]) [mesh setSubdivisionSteps:0];
-    [self.layer setValue:mesh forKey:@"meshTransform"];
-    free(vertices);
-    free(faces);
-}
-@end
-
-#pragma mark - Glass
-
-static const CGFloat kTPGlassMargin = 28;   // room for the shadow around the glass
-
-@interface TPGlassView : UIView
-@property (nonatomic) CGFloat cornerRadius;
-- (void)showPill:(CGRect)frame animated:(BOOL)animated;   // behind the selected tab; CGRectNull hides it
-@end
-
-@implementation TPGlassView {
-    UIView *_clip, *_tint, *_pill;
-    TPBackdropView *_bent;          // iOS 17 and newer
-    UIVisualEffectView *_frosted;   // older, or when the private pieces are missing
-    UIImageView *_edge;             // bright rim and outer shadow, drawn once per size and theme
-    NSString *_edgeKey;
-}
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = NO;
-        _clip = [UIView new];
-        _clip.clipsToBounds = YES;
-        // While a parent fades, a group would cut the glass off from what is behind it.
-        self.layer.allowsGroupOpacity = _clip.layer.allowsGroupOpacity = NO;
-        [self addSubview:_clip];
-        if (TPGlassCanBend()) {
-            _bent = [TPBackdropView new];
-            [_clip addSubview:_bent];
-        } else {
-            _frosted = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial]];
-            [_clip addSubview:_frosted];
-        }
-        _tint = [UIView new];
-        [_clip addSubview:_tint];
-        _pill = [UIView new];
-        _pill.alpha = 0;
-        _pill.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
-            return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.45 : 0.07];
-        }];
-        [_clip addSubview:_pill];
-        _edge = [UIImageView new];
-        [self addSubview:_edge];
-        [self updateTint];
-        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateTint)
-                                                   name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
-    }
-    return self;
-}
-
-- (void)updateTint {
-    BOOL solid = UIAccessibilityIsReduceTransparencyEnabled(), frosted = _frosted != nil;
-    _bent.hidden = _frosted.hidden = solid;
-    _tint.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
-        BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
-        // The system's frosted material brings its own tint, so it needs less.
-        CGFloat alpha = solid ? 1 : frosted ? 0.18 : dark ? 0.68 : 0.55;
-        return [UIColor colorWithWhite:dark ? 0.19 : 1 alpha:alpha];
-    }];
-}
-
-- (void)setCornerRadius:(CGFloat)radius {
-    if (radius == _cornerRadius) return;
-    _cornerRadius = radius;
-    [self setNeedsLayout];
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGRect b = self.bounds;
-    if (CGRectIsEmpty(b)) return;
-    CGFloat radius = MIN(_cornerRadius, MIN(b.size.width, b.size.height) / 2);
-    _clip.frame = b;
-    _clip.layer.cornerRadius = radius;
-    _bent.frame = _frosted.frame = _tint.frame = b;
-    [_bent bendForRadius:radius];
-    _edge.frame = CGRectInset(b, -kTPGlassMargin, -kTPGlassMargin);
-    [self drawEdgeWithRadius:radius];
-}
-
-- (void)traitCollectionDidChange:(UITraitCollection *)previous {
-    [super traitCollectionDidChange:previous];
-    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous]) [self setNeedsLayout];
-}
-
-- (void)drawEdgeWithRadius:(CGFloat)radius {
-    CGSize size = self.bounds.size;
-    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    NSString *key = [NSString stringWithFormat:@"%.1f %.1f %.1f %d", size.width, size.height, radius, dark];
-    if ([key isEqualToString:_edgeKey]) return;
-    _edgeKey = key;
-    CGRect canvas = CGRectMake(0, 0, size.width + 2 * kTPGlassMargin, size.height + 2 * kTPGlassMargin);
-    CGRect glass = CGRectInset(canvas, kTPGlassMargin, kTPGlassMargin);
-    UIBezierPath *shape = [UIBezierPath bezierPathWithRoundedRect:glass cornerRadius:radius];
-    UIBezierPath *around = [UIBezierPath bezierPathWithRect:canvas];
-    [around appendPath:shape];
-    around.usesEvenOddFillRule = YES;
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
-    format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
-    _edge.image = [[[UIGraphicsImageRenderer alloc] initWithSize:canvas.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *r) {
-        CGContextRef c = r.CGContext;
-        // Shadow outside only: under see-through glass it would look like dirt.
-        CGContextSaveGState(c);
-        [around addClip];
-        CGContextSetShadowWithColor(c, CGSizeMake(0, 5), 18, [UIColor colorWithWhite:0 alpha:dark ? 0.1 : 0.16].CGColor);
-        [UIColor.blackColor setFill];
-        // A little smaller than the glass, so only its shadow reaches the edge.
-        [[UIBezierPath bezierPathWithRoundedRect:CGRectInset(glass, 1, 1) cornerRadius:radius - 1] fill];
-        CGContextRestoreGState(c);
-
-        // Rim: along the top and the bottom, fading out towards the sides.
-        CGContextSaveGState(c);
-        [shape addClip];
-        CGContextSetLineWidth(c, 2);
-        CGContextAddPath(c, shape.CGPath);
-        CGContextReplacePathWithStrokedPath(c);
-        CGContextClip(c);
-        CGFloat strong = dark ? 0.26 : 0.95, weak = dark ? 0 : 0.30;
-        NSArray *colors = @[(id)[UIColor colorWithWhite:1 alpha:strong].CGColor, (id)[UIColor colorWithWhite:1 alpha:weak].CGColor,
-                            (id)[UIColor colorWithWhite:1 alpha:weak].CGColor, (id)[UIColor colorWithWhite:1 alpha:strong].CGColor];
-        CGFloat stops[] = { 0, 0.3, 0.7, 1 };
-        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-        CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, stops);
-        CGContextDrawLinearGradient(c, gradient, glass.origin, CGPointMake(CGRectGetMinX(glass), CGRectGetMaxY(glass)),
-                                    kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation);
-        CGGradientRelease(gradient);
-        CGColorSpaceRelease(space);
-        CGContextRestoreGState(c);
-
-        // Hairline outside it, so white glass on a white page still has an edge.
-        CGContextSaveGState(c);
-        [around addClip];
-        [[UIColor colorWithWhite:0 alpha:dark ? 0.35 : 0.10] setStroke];
-        shape.lineWidth = 1;
-        [shape stroke];
-        CGContextRestoreGState(c);
-    }];
-}
-
-- (void)showPill:(CGRect)frame animated:(BOOL)animated {
-    if (CGRectIsNull(frame)) { _pill.alpha = 0; return; }
-    if (_pill.alpha == 1 && CGRectEqualToRect(_pill.frame, frame)) return;
-    BOOL wasShown = _pill.alpha > 0;
-    void (^place)(void) = ^{
-        self->_pill.frame = frame;
-        self->_pill.layer.cornerRadius = frame.size.height / 2;
-    };
-    if (!animated || !wasShown || !self.window) {
-        [UIView performWithoutAnimation:place];
-        _pill.alpha = 1;
-        return;
-    }
-    [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.78 initialSpringVelocity:0
-                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                     animations:place completion:nil];
-}
-@end
 
 #pragma mark - Threads' views
 
@@ -256,9 +22,15 @@ static const CGFloat kTPGlassMargin = 28;   // room for the shadow around the gl
 @interface _TtC17BCNFloatingButton17BCNFloatingButton : UIButton
 @end
 
+@interface NSObject (TPGlassLazyImage)
+- (UIImage *)loadImage;
+@end
+
 // What was changed on one of Threads' views, to put it back when the switch goes off.
 @interface TPGlassState : NSObject
 @property (nonatomic, strong) TPGlassView *glass;
+@property (nonatomic, strong) TPTabLens *lens;          // the bar's mark behind the selected tab
+@property (nonatomic) BOOL covered;                     // the bar's icons are hidden, the lens draws them
 @property (nonatomic) BOOL on;
 @property (nonatomic, strong) UIColor *color;           // the bar's or button's own colour
 @property (nonatomic) CGFloat borderWidth;
@@ -268,6 +40,12 @@ static const CGFloat kTPGlassMargin = 28;   // room for the shadow around the gl
 @property (nonatomic) CGFloat alpha;                    // floating button: the alpha Threads set, while parked
 @end
 @implementation TPGlassState
+- (void)dealloc {
+    TPTabLens *lens = _lens;
+    if (!lens) return;
+    if (NSThread.isMainThread) [lens remove];
+    else dispatch_async(dispatch_get_main_queue(), ^{ [lens remove]; });
+}
 @end
 
 static BOOL gGlassOn, gPinned;      // the two switches: Liquid Glass Tab Bar, Keep Tab Bar Visible
@@ -286,9 +64,12 @@ static BOOL TPGlassBoolIvar(id object, const char *name) {
     Ivar iv = class_getInstanceVariable(object_getClass(object), name);
     return iv && *((uint8_t *)(__bridge void *)object + ivar_getOffset(iv)) == 1;
 }
-static UIView *TPGlassViewIvar(id object, const char *name) {
+static id TPGlassIvar(id object, const char *name) {
     Ivar iv = class_getInstanceVariable(object_getClass(object), name);
-    UIView *v = iv ? object_getIvar(object, iv) : nil;
+    return iv ? object_getIvar(object, iv) : nil;
+}
+static UIView *TPGlassViewIvar(id object, const char *name) {
+    UIView *v = TPGlassIvar(object, name);
     return [v isKindOfClass:UIView.class] ? v : nil;
 }
 
@@ -363,18 +144,134 @@ static void TPGlassPlusSquare(UIButton *button, BOOL hide) {
     pill.alpha = hide ? 0 : 1;
 }
 
-static void TPGlassPlacePill(IGTabBar *bar, BOOL animated) {
+// What a tab shows: its icon, or a view of its own (the profile picture with several accounts).
+static UIView *TPGlassTabFace(UIButton *tab) { return TPGlassViewIvar(tab, "_customView") ?: tab.imageView; }
+
+// Threads loads the filled icon of a tab the first time the tab is selected.
+static UIImage *TPGlassFilledIcon(UIButton *tab) {
+    id waiting = TPGlassIvar(tab, "_pendingHighlightedImage");
+    UIImage *image = [waiting respondsToSelector:@selector(loadImage)] ? [waiting loadImage] : nil;
+    return [image isKindOfClass:UIImage.class] ? image : [tab imageForState:UIControlStateSelected];
+}
+
+// The coloured copy Threads puts behind the selected icon on some days, `offset` away from it. nil: none.
+static UIColor *TPGlassIconShadow(UIButton *tab, CGSize *offset) {
+    UIColor *color = TPGlassIvar(tab, "_selectedIconShadowColor");
+    Ivar iv = class_getInstanceVariable(object_getClass(tab), "_selectedIconShadowOffset");
+    if (![color isKindOfClass:UIColor.class] || !iv) return nil;
+    *offset = *(CGSize *)((uint8_t *)(__bridge void *)tab + ivar_getOffset(iv));
+    return [color resolvedColorWithTraitCollection:tab.traitCollection];
+}
+
+// Draws what the tabs show for the lens (see TPTabLens.h), at its place on the capsule.
+static CGFloat TPGlassDrawTabs(IGTabBar *bar, BOOL filled, CGFloat zoom) {
+    UIView *glass = TPGlassStateOf(bar).glass;
+    UIColor *ink = [UIColor.labelColor resolvedColorWithTraitCollection:bar.traitCollection];
+    CGFloat reach = 0;
+    for (UIButton *tab in bar.buttons) {
+        UIView *face = TPGlassTabFace(tab);
+        CGPoint middle = [tab convertPoint:face.center toView:bar];
+        middle.x -= glass.frame.origin.x;
+        middle.y -= glass.frame.origin.y;
+        CGSize size = face.bounds.size, shift = CGSizeZero;
+        if (face != tab.imageView) {
+            CGContextRef c = UIGraphicsGetCurrentContext();
+            CGContextSaveGState(c);
+            CGContextTranslateCTM(c, middle.x - size.width / 2 * zoom, middle.y - size.height / 2 * zoom);
+            CGContextScaleCTM(c, zoom, zoom);
+            [face.layer renderInContext:c];
+            CGContextRestoreGState(c);
+        } else {
+            UIImage *image = filled ? TPGlassFilledIcon(tab) : [tab imageForState:UIControlStateNormal];
+            if (!image) continue;
+            size = image.size;
+            CGRect place = CGRectMake(middle.x - size.width / 2 * zoom, middle.y - size.height / 2 * zoom, size.width * zoom, size.height * zoom);
+            UIColor *under = filled ? TPGlassIconShadow(tab, &shift) : nil;
+            if (under) [[image imageWithTintColor:under renderingMode:UIImageRenderingModeAlwaysOriginal]
+                drawInRect:CGRectOffset(place, shift.width * zoom, shift.height * zoom)];
+            [[image imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal] drawInRect:place];
+        }
+        reach = MAX(reach, (MAX(size.width, size.height) / 2 + MAX(fabs(shift.width), fabs(shift.height))) * zoom);
+    }
+    return reach;
+}
+
+// Everything that drawing depends on, to tell whether the last one still fits. nil: a tab has a view
+// of its own, which can change at any time.
+static NSArray *TPGlassTabLooks(IGTabBar *bar) {
+    NSMutableArray *looks = [NSMutableArray arrayWithObjects:[NSValue valueWithCGRect:TPGlassStateOf(bar).glass.frame],
+                             [UIColor.labelColor resolvedColorWithTraitCollection:bar.traitCollection], nil];
+    for (UIButton *tab in bar.buttons) {
+        if (TPGlassTabFace(tab) != tab.imageView) return nil;
+        CGSize offset = CGSizeZero;
+        id under = TPGlassIconShadow(tab, &offset), none = NSNull.null;
+        [looks addObject:[NSValue valueWithCGPoint:[tab convertPoint:tab.imageView.center toView:bar]]];
+        [looks addObject:[tab imageForState:UIControlStateNormal] ?: none];
+        [looks addObject:TPGlassIvar(tab, "_pendingHighlightedImage") ?: [tab imageForState:UIControlStateSelected] ?: none];
+        [looks addObject:under ?: none];
+        [looks addObject:[NSValue valueWithCGSize:offset]];
+    }
+    return looks;
+}
+
+// While the lens draws the icons, an empty mask covers Threads' own: it uses alpha and hidden for
+// its own effects. Badges stay.
+@interface TPGlassCover : CALayer
+@property (nonatomic, strong) CALayer *own;   // the mask that was there
+@end
+@implementation TPGlassCover
+@end
+
+static void TPGlassCoverView(UIView *view, BOOL cover) {
+    TPGlassCover *mask = (TPGlassCover *)view.layer.mask;
+    BOOL covered = [mask isKindOfClass:TPGlassCover.class];
+    if (!view || cover == covered) return;
+    if (cover) {
+        TPGlassCover *empty = [TPGlassCover layer];
+        empty.own = mask;
+        view.layer.mask = empty;
+    } else {
+        view.layer.mask = mask.own;
+    }
+}
+
+static void TPGlassCoverTab(UIButton *tab, BOOL cover) {
+    TPGlassCoverView(tab.imageView, cover);
+    TPGlassCoverView(TPGlassViewIvar(tab, "_customView"), cover);
+    TPGlassCoverView(TPGlassViewIvar(tab, "_selectedIconShadowImageView"), cover);
+}
+
+static void TPGlassCoverIcons(IGTabBar *bar, BOOL cover) {
+    TPGlassStateOf(bar).covered = cover;
+    for (UIButton *tab in bar.buttons) TPGlassCoverTab(tab, cover);
+}
+
+// Opens a tab the way a tap on it does: Threads' handler takes the recognizer that saw the tap.
+static void TPGlassOpenTab(UIButton *tab) {
+    Ivar iv = class_getInstanceVariable(object_getClass(tab), "_action");
+    SEL action = iv ? *(SEL *)((uint8_t *)(__bridge void *)tab + ivar_getOffset(iv)) : NULL;
+    id target = TPGlassIvar(tab, "_target");
+    for (UITapGestureRecognizer *tap in tab.gestureRecognizers) {
+        if (![tap isKindOfClass:UITapGestureRecognizer.class] || tap.numberOfTapsRequired != 1) continue;
+        if (!action || ![target respondsToSelector:action]) break;
+        ((void (*)(id, SEL, id))objc_msgSend)(target, action, tap);
+        return;
+    }
+    [tab sendActionsForControlEvents:UIControlEventTouchUpInside];
+}
+
+static void TPGlassMarkTab(IGTabBar *bar, BOOL animated) {
     TPGlassState *s = TPGlassStateOf(bar);
     if (!s.on) return;
-    CGRect area = CGRectNull;
+    CGRect area = CGRectNull, glass = s.glass.frame;
     for (UIButton *b in bar.buttons) {
         if (!b.selected) continue;
-        CGFloat h = s.glass.bounds.size.height - 8, w = MAX(b.bounds.size.width + 20, h);   // wider than the tab itself
-        CGPoint c = [bar convertPoint:b.center toView:s.glass];
-        area = CGRectMake(c.x - w / 2, (s.glass.bounds.size.height - h) / 2, w, h);
+        CGFloat h = glass.size.height - 8, w = MAX(b.bounds.size.width + 8, h);   // a little wider than the tab itself
+        area = CGRectMake(b.center.x - glass.origin.x - w / 2, (glass.size.height - h) / 2, w, h);
         break;
     }
-    [s.glass showPill:area animated:animated];
+    s.lens.tabs = bar.buttons;
+    [s.lens markTab:area animated:animated];
 }
 
 // Runs after Threads has laid the bar out. The bar keeps its size, so the pages' own insets and
@@ -393,10 +290,21 @@ static void TPGlassLayoutBar(IGTabBar *bar) {
             s.on = YES;   // from here on, colours set by Threads are kept for later (see the hooks)
             s.glass = TPGlassNewView();
             [bar insertSubview:s.glass atIndex:0];
+            s.lens = [[TPTabLens alloc] initWithBar:bar glass:s.glass];
+            __weak IGTabBar *weakBar = bar;
+            s.lens.draw = ^CGFloat(BOOL filled, CGFloat zoom) { return TPGlassDrawTabs(weakBar, filled, zoom); };
+            s.lens.looks = ^NSArray *{ return TPGlassTabLooks(weakBar); };
+            s.lens.cover = ^(BOOL covered) { TPGlassCoverIcons(weakBar, covered); };
+            s.lens.open = ^(UIButton *tab) {
+                TPLogWrite(@"glass", [NSString stringWithFormat:@"slid to tab %ld", (long)tab.tag]);
+                TPGlassOpenTab(tab);
+            };
         } else {
             s.on = NO;
             bar.backgroundColor = s.color;
+            [s.lens remove];
             [s.glass removeFromSuperview];
+            s.lens = nil;
             s.glass = nil;
         }
         divider.hidden = on;
@@ -420,7 +328,7 @@ static void TPGlassLayoutBar(IGTabBar *bar) {
         right = MAX(right, b.center.x + b.bounds.size.width / 2);
     }
     if (right - left > 1) {
-        CGRect inner = CGRectInset(glass, 14, 0);
+        CGRect inner = CGRectInset(glass, 8, 0);
         CGFloat scale = inner.size.width / (right - left);
         // Threads has just set these again, so the numbers always start from its own layout.
         for (UIButton *b in buttons) {
@@ -430,7 +338,7 @@ static void TPGlassLayoutBar(IGTabBar *bar) {
             b.bounds = bounds;
         }
     }
-    TPGlassPlacePill(bar, NO);
+    TPGlassMarkTab(bar, NO);
 }
 
 #pragma mark Floating button
@@ -583,16 +491,22 @@ static void TPGlassParkAll(void) {
     if (!inside || !s.on || CGRectContainsPoint(CGRectInset(s.glass.frame, -8, -8), point)) return inside;
     // The + that stays on screen when the bar hides is outside the capsule.
     for (UIView *v in self.subviews)
-        if (v != s.glass && !v.hidden && CGRectContainsPoint(v.frame, point)) return YES;
+        if (!v.hidden && CGRectContainsPoint(v.frame, point)) return YES;
     return NO;
 }
 %end
 
 %hook IGTabBarButton
+// Threads makes the coloured copy behind an icon here, the first time the tab is pressed or selected.
+// That can be while the lens draws the icons.
+- (void)layoutSubviews {
+    %orig;
+    if (TPGlassStateOf(self.superview).covered) TPGlassCoverTab(self, YES);
+}
 - (void)setSelected:(BOOL)selected {
     %orig;
     UIView *bar = self.superview;
-    if (selected && [bar isKindOfClass:%c(IGTabBar)]) TPGlassPlacePill((IGTabBar *)bar, YES);
+    if (selected && [bar isKindOfClass:%c(IGTabBar)]) TPGlassMarkTab((IGTabBar *)bar, YES);
 }
 - (void)setTintColor:(UIColor *)color {
     TPGlassState *s = TPGlassStateOf(self);

@@ -4,6 +4,7 @@
 #import "TPPrefs.h"
 #import "TPHUD.h"
 #import "TPUI.h"
+#import "TPLog.h"
 #import <AVFoundation/AVFoundation.h>
 #import <ImageIO/ImageIO.h>
 #import <Photos/Photos.h>
@@ -13,12 +14,10 @@ NSString *const TPDownloadStoreDidChangeNotification = @"TPDownloadStoreDidChang
 NSString *const TPDownloadProgressNotification = @"TPDownloadProgressNotification";
 void (^TPDownloadOpenPost)(NSString *code, NSString *author);
 
-static const NSInteger kTPMaxRecords = 500;
-
 #pragma mark - Store
 
 static NSMutableArray<NSMutableDictionary *> *sRecords;   // oldest first
-static BOOL sSaveScheduled, sNotifyScheduled;
+static BOOL sSaveScheduled, sHistoryDirty, sNotifyScheduled;
 static NSCache<NSString *, UIImage *> *sThumbs;
 
 static NSString *TPDMDir(NSString *sub) {
@@ -52,16 +51,169 @@ static void TPDMNotify(void) {
     });
 }
 
+// All store mutations and snapshots stay on the main queue. Items only contain
+// scalar values and a list of URL strings that is never edited after creation.
+static NSDictionary *TPDMSnapshot(NSDictionary *record) {
+    NSMutableDictionary *row = [record mutableCopy];
+    row[@"items"] = [[NSArray alloc] initWithArray:record[@"items"] copyItems:YES];
+    return [row copy];
+}
+
+// A download can finish before its first history.plist write. Keep its starting
+// record once and a small, cumulative bitmap of the successful item indices.
+// Give every attempt its own files so a late cleanup cannot erase a retry.
+static NSMutableDictionary *sReceipts;
+static NSMutableSet<NSString *> *sRetiredReceipts;
+
+static dispatch_queue_t TPDMReceiptQueue(void) {
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ q = dispatch_queue_create("tp.downloads.receipts", DISPATCH_QUEUE_SERIAL); });
+    return q;
+}
+
+static void TPDMWriteHistory(dispatch_block_t completion, BOOL allowRetry);
+
+static void TPDMWriteReceipt(NSString *path, NSDictionary *value) {
+    dispatch_async(TPDMReceiptQueue(), ^{
+        NSError *error = nil;
+        NSFileManager *fm = NSFileManager.defaultManager;
+        [fm createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:NULL];
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:value format:NSPropertyListBinaryFormat_v1_0
+                                                                  options:0 error:&error];
+        if (data && [data writeToFile:path options:NSDataWritingAtomic error:&error]) return;
+        TPLogWrite(@"downloads", [NSString stringWithFormat:@"receipt write failed: %@ %ld", error.domain, (long)error.code]);
+        dispatch_async(dispatch_get_main_queue(), ^{ if (sHistoryDirty) TPDMWriteHistory(nil, YES); });
+    });
+}
+
+static void TPDMRetireReceipt(NSString *rid) {
+    NSString *path = [[sReceipts objectForKey:rid] objectForKey:@"path"];
+    if (!path) return;
+    [sRetiredReceipts addObject:path];
+    [sReceipts removeObjectForKey:rid];
+}
+
+static void TPDMStartReceipt(NSDictionary *record) {
+    NSString *rid = record[@"id"];
+    TPDMRetireReceipt(rid);
+    NSString *path = [TPDMDir(@"Pending") stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    NSMutableData *bits = [NSMutableData dataWithLength:([record[@"items"] count] + 7) / 8];
+    [sReceipts setObject:@{@"path": path, @"bits": bits} forKey:rid];
+    TPDMWriteReceipt([path stringByAppendingPathExtension:@"base"], TPDMSnapshot(record));
+}
+
+static void TPDMMarkSaved(NSString *rid, NSUInteger index) {
+    NSDictionary *receipt = [sReceipts objectForKey:rid];
+    NSMutableData *bits = receipt[@"bits"];
+    if (index / 8 >= bits.length) return;
+    ((uint8_t *)bits.mutableBytes)[index / 8] |= 1u << (index % 8);
+    TPDMWriteReceipt([receipt[@"path"] stringByAppendingPathExtension:@"saved"],
+                     @{@"id": rid, @"bits": [bits copy]});
+}
+
+static NSDictionary *TPDMReadReceipt(NSString *path) {
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    id value = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainers
+                                                                 format:NULL error:nil] : nil;
+    return [value isKindOfClass:[NSMutableDictionary class]] ? value : nil;
+}
+
+// Replay only positive acknowledgements. A newer full snapshot takes precedence
+// for thumbnails, copies and other metadata. No receipt is consumed until the
+// recovered history has itself been written successfully.
+static BOOL TPDMRecoverReceipts(NSMutableArray *rows) {
+    sReceipts = [NSMutableDictionary dictionary];
+    sRetiredReceipts = [NSMutableSet set];
+    NSString *dir = TPDMDir(@"Pending");
+    for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil]) {
+        BOOL saved = [name.pathExtension isEqualToString:@"saved"];
+        if (!saved && ![name.pathExtension isEqualToString:@"base"]) continue;
+        NSString *path = [dir stringByAppendingPathComponent:name.stringByDeletingPathExtension];
+        [sRetiredReceipts addObject:path];
+        if (!saved) continue;
+        NSDictionary *receipt = TPDMReadReceipt([dir stringByAppendingPathComponent:name]);
+        NSString *rid = receipt[@"id"];
+        NSData *bits = receipt[@"bits"];
+        if (![rid isKindOfClass:NSString.class] || !rid.length || ![bits isKindOfClass:NSData.class] || !bits.length) continue;
+        NSMutableDictionary *row = nil;
+        for (NSMutableDictionary *r in rows) {
+            if ([r isKindOfClass:NSMutableDictionary.class] && [rid isEqual:r[@"id"]]) { row = r; break; }
+        }
+        BOOL missing = !row;
+        if (missing) row = [TPDMReadReceipt([path stringByAppendingPathExtension:@"base"]) mutableCopy];
+        NSArray *items = row[@"items"];
+        if (![rid isEqual:row[@"id"]] || ![items isKindOfClass:NSArray.class] || (items.count + 7) / 8 != bits.length) continue;
+        const uint8_t *flags = bits.bytes;
+        BOOL changed = NO;
+        for (NSUInteger i = 0; i < items.count; i++) {
+            if (!(flags[i / 8] & (1u << (i % 8)))) continue;
+            NSMutableDictionary *item = items[i];
+            if (![item isKindOfClass:NSMutableDictionary.class] || [item[@"state"] integerValue] == 2) continue;
+            item[@"state"] = @2;
+            changed = YES;
+        }
+        if (changed) {
+            // A retry may have completed before its new running status reached disk.
+            row[@"status"] = @1;
+            if (missing) [rows addObject:row];
+        }
+    }
+    return sRetiredReceipts.count != 0;
+}
+
+// Never make a receipt wait for a full encode or for thumbnail generation.
+static dispatch_queue_t TPDMHistoryQueue(void) {
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ q = dispatch_queue_create("tp.downloads.history", DISPATCH_QUEUE_SERIAL); });
+    return q;
+}
+
+static void TPDMWriteHistory(dispatch_block_t completion, BOOL allowRetry) {
+    if (!sRecords) {
+        if (completion) dispatch_async(dispatch_get_main_queue(), completion);
+        return;
+    }
+    sHistoryDirty = NO;
+    NSMutableArray *snapshot = [NSMutableArray arrayWithCapacity:sRecords.count];
+    for (NSDictionary *record in sRecords) [snapshot addObject:TPDMSnapshot(record)];
+    NSSet *retired = [sRetiredReceipts copy];
+    NSString *path = [TPDMDir(nil) stringByAppendingPathComponent:@"history.plist"];
+    dispatch_async(TPDMHistoryQueue(), ^{
+        NSError *error = nil;
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:snapshot format:NSPropertyListBinaryFormat_v1_0
+                                                                  options:0 error:&error];
+        BOOL ok = data && [data writeToFile:path options:NSDataWritingAtomic error:&error];
+        if (!ok && allowRetry) {
+            // A newer download may already have finished. Never retry a stale snapshot.
+            dispatch_async(dispatch_get_main_queue(), ^{ TPDMWriteHistory(completion, NO); });
+            return;
+        }
+        if (!ok) TPLogWrite(@"downloads", [NSString stringWithFormat:@"history write failed: %@ %ld", error.domain, (long)error.code]);
+        if (ok && retired.count) {
+            // Drain older receipt writes before unlinking their files. Only the
+            // history worker waits, and the receipt queue never waits on it.
+            dispatch_sync(TPDMReceiptQueue(), ^{
+                for (NSString *p in retired) {
+                    [NSFileManager.defaultManager removeItemAtPath:[p stringByAppendingPathExtension:@"base"] error:nil];
+                    [NSFileManager.defaultManager removeItemAtPath:[p stringByAppendingPathExtension:@"saved"] error:nil];
+                }
+            });
+            dispatch_async(dispatch_get_main_queue(), ^{ [sRetiredReceipts minusSet:retired]; });
+        }
+        if (completion) dispatch_async(dispatch_get_main_queue(), completion);
+    });
+}
+
 static void TPDMSave(void) {
     TPDMNotify();
+    sHistoryDirty = YES;
     if (sSaveScheduled) return;
     sSaveScheduled = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         sSaveScheduled = NO;
-        NSData *d = [NSPropertyListSerialization dataWithPropertyList:sRecords ?: @[] format:NSPropertyListBinaryFormat_v1_0
-                                                              options:0 error:nil];
-        NSString *path = [TPDMDir(nil) stringByAppendingPathComponent:@"history.plist"];
-        dispatch_async(TPDMQueue(), ^{ [d writeToFile:path atomically:YES]; });
+        if (sHistoryDirty) TPDMWriteHistory(nil, YES);
     });
 }
 
@@ -85,9 +237,9 @@ static void TPDMLoad(void) {
     sThumbs = [NSCache new];
     NSData *d = [NSData dataWithContentsOfFile:[TPDMDir(nil) stringByAppendingPathComponent:@"history.plist"]];
     NSArray *list = d ? [NSPropertyListSerialization propertyListWithData:d options:NSPropertyListMutableContainers format:NULL error:nil] : nil;
-    if (![list isKindOfClass:[NSArray class]]) return;
-    BOOL changed = NO;
-    for (NSMutableDictionary *r in list) {
+    NSMutableArray *rows = [list isKindOfClass:NSArray.class] ? [list mutableCopy] : [NSMutableArray array];
+    BOOL changed = TPDMRecoverReceipts(rows);
+    for (NSMutableDictionary *r in rows) {
         if (![r isKindOfClass:[NSMutableDictionary class]] || ![r[@"id"] length]) continue;
         // A download that was still queued or running when Threads closed: whatever didn't finish failed.
         NSInteger st = [r[@"status"] integerValue];
@@ -182,7 +334,7 @@ static NSDictionary *TPDMLiveItem(NSDictionary *s, NSString *rid, NSInteger inde
 static BOOL TPDMTrim(void) {
     BOOL removed = NO;
     NSInteger mode = [TPPrefs integerForKey:TPKeyDownloadHistoryLimit];
-    NSInteger maxCount = kTPMaxRecords;
+    NSInteger maxCount = NSIntegerMax;
     NSTimeInterval maxAge = 0;
     if (mode == 1) maxCount = 50;
     else if (mode == 2) maxCount = 100;
@@ -206,13 +358,23 @@ static BOOL TPDMTrim(void) {
         }
     }
 
-    while ((NSInteger)sRecords.count > maxCount) {
-        NSMutableDictionary *old = sRecords.firstObject;
-        NSInteger st = [old[@"status"] integerValue];
-        if (st == 0 || st == 1) break;
-        for (NSMutableDictionary *it in old[@"items"]) TPDMDeleteFilesOfItem(it);
-        [sRecords removeObjectAtIndex:0];
-        removed = YES;
+    // Count only finished records, keeping the newest ones. Queued and running jobs
+    // must not evict saved items before they finish (they may still be cancelled).
+    if ((NSInteger)sRecords.count > maxCount) {
+        NSInteger kept = 0;
+        NSMutableIndexSet *expired = [NSMutableIndexSet indexSet];
+        for (NSInteger i = (NSInteger)sRecords.count - 1; i >= 0; --i) {
+            NSMutableDictionary *old = sRecords[i];
+            NSInteger st = [old[@"status"] integerValue];
+            if (st == 0 || st == 1) continue;
+            if (++kept <= maxCount) continue;
+            for (NSMutableDictionary *it in old[@"items"]) TPDMDeleteFilesOfItem(it);
+            [expired addIndex:i];
+        }
+        if (expired.count) {
+            [sRecords removeObjectsAtIndexes:expired];
+            removed = YES;
+        }
     }
     return removed;
 }
@@ -365,6 +527,10 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
 
 @implementation TPDownloadStore
 
++ (void)flushHistoryWithCompletion:(dispatch_block_t)completion {
+    TPDMWriteHistory(completion, YES);
+}
+
 + (NSArray<NSDictionary *> *)addRecordForItems:(NSArray<NSDictionary *> *)items context:(NSDictionary *)context {
     TPDMLoad();
     NSString *rid = NSUUID.UUID.UUIDString;
@@ -425,7 +591,11 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
 + (void)setRecord:(NSString *)rid status:(NSInteger)status {
     NSMutableDictionary *r = TPDMRecord(rid);
     if (!r) return;
-    if (status == 2 || status == 4) TPDMRestoreSaved(r);
+    if (status == 1) TPDMStartReceipt(r);
+    if (status == 2 || status == 4) {
+        TPDMRetireReceipt(rid);
+        TPDMRestoreSaved(r);
+    }
     // A cancelled retry goes back to the failed list.
     if (status == 4 && [r[@"retried"] boolValue]) status = 2;
     if (status == 2) {
@@ -437,6 +607,10 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
         if (!any) { [self removeRecord:rid]; return; }
     }
     r[@"status"] = @(status);
+    if (status == 2 || status == 4) {
+        // Let the finishing job read its album metadata before trimming the history.
+        dispatch_async(dispatch_get_main_queue(), ^{ if (TPDMTrim()) TPDMSave(); });
+    }
     TPDMSave();
 }
 
@@ -444,6 +618,7 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
     NSMutableDictionary *it = TPDMItem(rid, index);
     if (!it) return;
     it[@"state"] = saved ? @2 : @3;
+    if (saved) TPDMMarkSaved(rid, index);
     if (!saved && [it[@"file"] length] && ![it[@"hadFile"] boolValue]) {
         [NSFileManager.defaultManager removeItemAtPath:TPDMFilePath(it[@"file"]) error:nil];
         [it removeObjectForKey:@"file"];
@@ -451,9 +626,38 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
     TPDMSave();
 }
 
+// Thumbnail work can outlive the download. A hard link can also have an old modification date.
+static NSMutableSet<NSString *> *sActiveStages;
+
+static void TPDMEndStage(NSString *path, dispatch_group_t pending) {
+    @synchronized (TPDownloadStore.class) { [sActiveStages removeObject:path]; }
+    dispatch_group_leave(pending);
+}
+
++ (NSArray<NSString *> *)stagingLeftoversBefore:(NSDate *)cutoff {
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    for (NSString *folder in @[@"Files", @"Thumbs"]) {
+        NSString *dir = TPDMDir(folder);
+        NSString *prefix = [folder isEqualToString:@"Files"] ? @".stage_" : @"stage_";
+        for (NSString *name in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+            if (![name hasPrefix:prefix]) continue;
+            NSString *path = [dir stringByAppendingPathComponent:name];
+            NSDictionary *attrs = [fm attributesOfItemAtPath:path error:nil];
+            NSDate *modified = attrs.fileModificationDate;
+            if (![attrs.fileType isEqualToString:NSFileTypeRegular] || !modified ||
+                [modified compare:cutoff] != NSOrderedAscending) continue;
+            @synchronized (TPDownloadStore.class) {
+                if (![sActiveStages containsObject:path]) [paths addObject:path];
+            }
+        }
+    }
+    return paths;
+}
+
 // Thumbnail always; a copy in Files only with Keep Copies on. The staged file is a hard link (or
 // a copy), so the caller can go on and delete its own file right away.
-+ (void)processStaged:(NSString *)staged record:(NSString *)rid item:(NSInteger)index ext:(NSString *)ext {
++ (void)processStaged:(NSString *)staged record:(NSString *)rid item:(NSInteger)index ext:(NSString *)ext pending:(dispatch_group_t)pending {
     BOOL keep = [TPPrefs boolForKey:TPKeyKeepDownloadCopies];
     BOOL video = [TPDMItem(rid, index)[@"video"] boolValue];
     NSString *base = [NSString stringWithFormat:@"%@_%ld", rid, (long)index];
@@ -467,7 +671,7 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
         }
         NSData *jpeg = thumb ? UIImageJPEGRepresentation(thumb, 0.8) : nil;
         NSString *thumbName = jpeg ? [base stringByAppendingPathExtension:@"jpg"] : nil;
-        if (jpeg) [jpeg writeToFile:TPDMThumbPath(thumbName) atomically:YES];
+        if (jpeg && ![jpeg writeToFile:TPDMThumbPath(thumbName) atomically:YES]) thumbName = nil;
         NSString *fileName = nil;
         if (keep) {
             fileName = [base stringByAppendingPathExtension:ext.length ? ext : (video ? @"mp4" : @"jpg")];
@@ -478,7 +682,9 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
             NSMutableDictionary *it = TPDMItem(rid, index);
             if (!it || [it[@"state"] integerValue] == 3) {
                 if (fileName) [fm removeItemAtPath:staged error:nil];
-                if (!it && thumbName) [fm removeItemAtPath:TPDMThumbPath(thumbName) error:nil];   // the record is gone
+                if (thumbName && (!it || ![it[@"thumb"] isEqualToString:thumbName]))
+                    [fm removeItemAtPath:TPDMThumbPath(thumbName) error:nil];
+                TPDMEndStage(staged, pending);
                 return;
             }
             if (thumbName) { it[@"thumb"] = thumbName; [sThumbs removeObjectForKey:thumbName]; }
@@ -491,36 +697,51 @@ static void TPDMResolveAuthor(NSString *rid, NSString *code) {
                 it[@"file"] = fileName;
             }
             TPDMSave();
+            TPDMEndStage(staged, pending);
         });
     });
 }
 
-static NSString *TPDMStagePath(NSString *ext) {
-    return [TPDMDir(@"Thumbs") stringByAppendingPathComponent:
-            [NSString stringWithFormat:@"stage_%@.%@", NSUUID.UUID.UUIDString, ext.length ? ext : @"bin"]];
+static NSString *TPDMStagePath(NSString *ext, dispatch_group_t pending) {
+    dispatch_group_enter(pending);
+    NSString *path = [TPDMDir(@"Files") stringByAppendingPathComponent:
+            [NSString stringWithFormat:@".stage_%@.%@", NSUUID.UUID.UUIDString, ext.length ? ext : @"bin"]];
+    @synchronized (TPDownloadStore.class) {
+        if (!sActiveStages) sActiveStages = [NSMutableSet set];
+        [sActiveStages addObject:path];
+    }
+    return path;
 }
 
-+ (void)keepFile:(NSURL *)file record:(NSString *)rid item:(NSInteger)index {
++ (void)keepFile:(NSURL *)file record:(NSString *)rid item:(NSInteger)index pending:(dispatch_group_t)pending {
     if (!file || !TPDMItem(rid, index)) return;
     NSString *ext = file.pathExtension.lowercaseString;
-    NSString *staged = TPDMStagePath(ext);
+    NSString *staged = TPDMStagePath(ext, pending);
     NSFileManager *fm = NSFileManager.defaultManager;
-    if (![fm linkItemAtPath:file.path toPath:staged error:nil] && ![fm copyItemAtPath:file.path toPath:staged error:nil]) return;
-    [self processStaged:staged record:rid item:index ext:ext];
+    if (![fm linkItemAtPath:file.path toPath:staged error:nil] && ![fm copyItemAtPath:file.path toPath:staged error:nil]) {
+        TPDMEndStage(staged, pending);
+        return;
+    }
+    [self processStaged:staged record:rid item:index ext:ext pending:pending];
 }
 
-+ (void)keepData:(NSData *)data extension:(NSString *)ext record:(NSString *)rid item:(NSInteger)index {
++ (void)keepData:(NSData *)data extension:(NSString *)ext record:(NSString *)rid item:(NSInteger)index pending:(dispatch_group_t)pending {
     if (!data.length || !TPDMItem(rid, index)) return;
-    NSString *staged = TPDMStagePath(ext);
+    NSString *staged = TPDMStagePath(ext, pending);
     dispatch_async(TPDMQueue(), ^{
-        if (![data writeToFile:staged atomically:NO]) return;
-        dispatch_async(dispatch_get_main_queue(), ^{ [self processStaged:staged record:rid item:index ext:ext]; });
+        if (![data writeToFile:staged atomically:NO]) {
+            [NSFileManager.defaultManager removeItemAtPath:staged error:nil];
+            TPDMEndStage(staged, pending);
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ [self processStaged:staged record:rid item:index ext:ext pending:pending]; });
     });
 }
 
 + (void)removeRecord:(NSString *)rid {
     NSMutableDictionary *r = TPDMRecord(rid);
     if (!r) return;
+    TPDMRetireReceipt(rid);
     for (NSMutableDictionary *it in r[@"items"]) TPDMDeleteFilesOfItem(it);
     [sRecords removeObject:r];
     TPDMSave();

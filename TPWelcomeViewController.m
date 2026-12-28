@@ -6,7 +6,7 @@
 
 static NSString *const kTPWelcomeShownKey = @"tp_welcome_shown";
 static NSString *const kTPWhatsNewKey     = @"tp_whats_new_seen";
-static NSString *const kTPWhatsNewVersion = @"1.36";   // bump with each release that has a What's New
+static NSString *const kTPWhatsNewVersion = @"1.38";   // bump with each release that has a What's New
 
 @interface TPWelcomeViewController ()
 @property (nonatomic) BOOL whatsNew;
@@ -222,58 +222,51 @@ static NSString *const kTPWhatsNewVersion = @"1.36";   // bump with each release
     [head addArrangedSubview:tabs];
     [_animated addObject:tabs];
 
-    // The glass card shows on every iOS version and says which ones have the switch.
+    // The glass cards show on every iOS version; the line above them says which ones have the switch.
     NSArray<UIView *> *added = @[
-        [self cardWithSymbol:@"drop" title:TPL(@"Liquid Glass Tab Bar")
-            detail:TPL(@"For iOS 16 to iOS 18: makes the tab bar and the floating + button see-through. On iOS 26 and later, this switch isn't shown in the settings")],
-        [self cardWithSymbol:@"arrow.clockwise" title:TPL(@"Import Settings")
-            detail:TPL(@"After importing or resetting settings, asks whether to restart Threads")],
+        [self tabNote:TPL(@"These features are for iOS 16 to iOS 18, with Liquid Glass Tab Bar turned on")],
+        [self cardWithSymbol:@"hand.draw" title:TPL(@"Slide to Switch Tabs")
+            detail:TPL(@"Slide left or right on the glass tab bar, then let go over a tab to open it")],
+        [self cardWithSymbol:@"magnifyingglass" title:TPL(@"Glass Lens")
+            detail:TPL(@"The mark of the selected tab becomes a lens that follows your finger and enlarges the icons. Taps, double taps and long presses work as before")],
     ];
-    NSUInteger shown = _animated.count;   // only the first tab's cards slide in when the page opens
+    NSUInteger shown = _animated.count;   // only the first tab's note and cards slide in when the page opens
     NSArray<UIView *> *improved = @[
-        [self cardWithSymbol:@"play.slash" title:TPL(@"Disable Autoplay")
-            detail:TPL(@"Tap a video to open it full screen, or its sound icon to play it in place; videos you scroll back to don't start by themselves")],
-        [self cardWithSymbol:@"square.and.arrow.down.on.square" title:TPL(@"Thread Download Button")
-            detail:TPL(@"Can save original-size photos, and each file's name, date, author and album follow its own post")],
-        [self cardWithSymbol:@"arrow.down.circle" title:TPL(@"Download Manager")
-            detail:TPL(@"Shows “@author +N” for downloads with several authors, and warns about unfinished downloads before restarting or clearing the cache")],
-        [self cardWithSymbol:@"film" title:TPL(@"Video Quality") detail:TPL(@"The menu on iOS 26 and iPad now has Cancel Download")],
-        [self cardWithSymbol:@"text.badge.minus" title:[NSString stringWithFormat:@"%@ · %@", TPL(@"Muted Keywords"), TPL(@"Hide New Accounts")]
-            detail:TPL(@"No longer affect profiles, search or activity")],
-        [self cardWithSymbol:@"chevron.left.forwardslash.chevron.right" title:TPL(@"Regex")
-            detail:TPL(@"Overly complex patterns no longer freeze the home feed, and an invalid rule added from a post's menu is pointed out")],
-        [self cardWithSymbol:@"clock" title:TPL(@"Post Time Format") detail:TPL(@"Also applies to posts older than 7 days")],
-        [self cardWithSymbol:@"person.text.rectangle" title:TPL(@"Author Info") detail:TPL(@"Smoother scrolling when shown on its own line")],
+        [self cardWithSymbol:@"film" title:TPL(@"Video Conversion")
+            detail:TPL(@"Picks the decoding method each iPhone supports, and handles P3 wide-gamut and HDR videos better")],
+        [self cardWithSymbol:@"link" title:TPL(@"Remove URL Tracking")
+            detail:TPL(@"Supports redirect links that contain Chinese or special characters")],
+        [self cardWithSymbol:@"person.text.rectangle" title:TPL(@"Author Info")
+            detail:TPL(@"Updates right away when you change the plugin's language")],
     ];
-    UILabel *solved = [UILabel new];
-    solved.text = TPL(@"These problems are fixed in this version");
-    solved.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-    solved.textColor = UIColor.secondaryLabelColor;
-    [self wrap:solved];
     NSArray<UIView *> *fixed = @[
-        [self inset:solved by:4],
-        [self cardWithSymbol:@"checkmark.seal" title:@"Threads 460" lines:@[
-            TPL(@"With Disable Autoplay on, videos could open to a black screen"),
-            TPL(@"Notifications had no text in re-signed IPAs built with this project"),
-            TPL(@"Signing in or signing up could get stuck on follow suggestions"),
-            TPL(@"The date above notepad-style posts was treated as part of the post"),
-            TPL(@"Author Info was squeezed by the QR code used for screenshots")]],
+        [self tabNote:TPL(@"These problems are fixed in this version")],
         [self cardWithSymbol:@"arrow.down.circle" title:TPL(@"Media Download") lines:@[
-            TPL(@"The kept file was lost when Download Again was canceled or failed"),
-            TPL(@"Video conversion could get stuck, for example after leaving Threads and coming back"),
-            TPL(@"Thread downloads stayed at 0% after canceling the quality menu"),
-            TPL(@"Threads could crash while saving to Photos"),
-            TPL(@"The download progress at the top might not appear after allowing Photos access for the first time"),
-            TPL(@"Dragging to reorder while searching or filtering moved the wrong download")]],
-        [self cardWithSymbol:@"text.badge.minus" title:TPL(@"Muted Keywords") lines:@[
-            TPL(@"Unrelated posts, or the reply you opened, could be hidden"),
-            TPL(@"A 24-hour or 7-day mute added again after it expired might not work")]],
+            TPL(@"Threads could crash while converting some VP9 videos on iPhone 12 and other older models"),
+            TPL(@"A canceled download could still try to save to Photos again"),
+            TPL(@"Canceled downloads could leave temporary files behind"),
+            TPL(@"The kept file could be replaced even when Download Again failed"),
+            TPL(@"A failed conversion could hold up the downloads after it"),
+            TPL(@"Only 500 records were kept with History Retention set to Unlimited"),
+            TPL(@"The download progress at the top could be out of place after rotating the screen"),
+            TPL(@"A download finished in the background could show as failed in the history"),
+            TPL(@"Downloads in the queue could stop while Threads was in the background"),
+            TPL(@"A download finished in the background could be missing its thumbnail or kept file"),
+            TPL(@"The notification for a conversion finished in the background could come late or not at all")]],
+        [self cardWithSymbol:@"eye.slash" title:TPL(@"Hide Seen Status") lines:@[
+            TPL(@"Show Seen When You Reply might not work after switching accounts"),
+            TPL(@"Switching chats quickly could mix up their Seen settings")]],
+        [self cardWithSymbol:@"play.slash" title:[NSString stringWithFormat:@"%@ · %@", TPL(@"Disable Autoplay"), TPL(@"Keep Feed Position")] lines:@[
+            TPL(@"With Disable Autoplay on, tapping a video in a post with several could play a different one"),
+            TPL(@"Keep Feed Position might not work when leaving and reopening Threads several times in a row")]],
+        [self cardWithSymbol:@"textformat" title:[NSString stringWithFormat:@"%@ · %@", TPL(@"Author Info"), TPL(@"Font")] lines:@[
+            TPL(@"Default Name Badge didn't show when it was the only option turned on"),
+            TPL(@"Text could be enlarged twice when memory ran low"),
+            TPL(@"A deleted imported font still appeared among the iOS fonts")]],
         [self cardWithSymbol:@"ellipsis.circle" title:TPL(@"Other") lines:@[
-            TPL(@"The likes and replies row was cut off when sharing to a story"),
-            TPL(@"New accounts weren't recognized in Russian and Arabic"),
-            TPL(@"The font, text size and defaults weren't restored correctly from a backup"),
-            TPL(@"Links and Quick Translate text containing “+” came out wrong"),
-            TPL(@"Sileo showed the wrong version number")]],
+            TPL(@"Quickly toggling some switches in the settings could crash Threads"),
+            TPL(@"The settings page kept the old language after importing a backup in another one"),
+            TPL(@"The Safari extension could interrupt sign-in and authorization pages (only in IPAs that include it)")]],
     ];
     [_animated removeObjectsInRange:NSMakeRange(shown, _animated.count - shown)];
 
@@ -287,6 +280,16 @@ static NSString *const kTPWhatsNewVersion = @"1.36";   // bump with each release
     _pages = pages;
     _pageStack = stack;
     [stack addArrangedSubview:pages[0]];
+}
+
+// The small line above a tab's cards.
+- (UIView *)tabNote:(NSString *)text {
+    UILabel *note = [UILabel new];
+    note.text = text;
+    note.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    note.textColor = UIColor.secondaryLabelColor;
+    [self wrap:note];
+    return [self inset:note by:4];
 }
 
 // The chosen tab's cards take the place of the ones shown, starting at their top.

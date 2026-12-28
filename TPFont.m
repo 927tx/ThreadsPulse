@@ -8,14 +8,16 @@
 // runs: Threads keeps fonts it made earlier, and mixing two fonts would look broken.
 static NSString *sActive;        // family
 static NSString *sActiveEntry;   // imported entry it comes from, nil for an iOS family
+static NSArray<NSString *> *sActiveEntryFamilies;   // families registered at launch from sActiveEntry
 static NSString *sActiveName;    // for the About page
 static CGFloat sScale = 1;
 static NSInteger sActiveScale = 100;
 static BOOL sFilesChanged;   // the entry in use was removed since launch
 static NSCache<UIFont *, UIFont *> *sReplaced;
 // Fonts we made at a new size: a font made again from one of them (its descriptor, a copy) is
-// already scaled and must not grow a second time.
-static NSCache<UIFont *, NSNumber *> *sMade;
+// already scaled and must not grow a second time. Held weakly so memory warnings never evict them.
+static NSHashTable<UIFont *> *sMade;
+static os_unfair_lock sMadeLock = OS_UNFAIR_LOCK_INIT;
 
 static NSInteger TPScalePercent(void) {
     NSInteger p = [TPPrefs integerForKey:TPKeyFontScale];
@@ -68,7 +70,7 @@ static void TPSaveEntries(NSArray<TPFontEntry *> *entries) {
 // Before entries, the index mapped each file to its families and fonts were told apart by name.
 // Files of one family become one entry (Regular + Bold), and every .ttc an entry of its own, so
 // two "PingFang" files stay two fonts. Newest file first, like the old "last import wins".
-static NSArray<TPFontEntry *> *TPMigrateIndex(NSDictionary *old) {
+static NSArray<TPFontEntry *> *TPMigrateIndex(NSDictionary *old, NSString **migratedEntryOut) {
     NSFileManager *fm = NSFileManager.defaultManager;
     NSMutableArray *files = [NSMutableArray array];
     for (NSString *file in old) if ([fm fileExistsAtPath:[TPFontsDir() stringByAppendingPathComponent:file]]) [files addObject:file];
@@ -94,12 +96,13 @@ static NSArray<TPFontEntry *> *TPMigrateIndex(NSDictionary *old) {
     // The family chosen back then: the newest entry that has it.
     NSString *family = [TPPrefs stringForKey:TPKeyFontFamily];
     if (family.length && ![TPPrefs stringForKey:TPKeyFontEntry].length)
-        for (TPFontEntry *e in entries) if ([e.families containsObject:family]) { [TPPrefs setString:e.ident forKey:TPKeyFontEntry]; break; }
+        for (TPFontEntry *e in entries) if ([e.families containsObject:family]) { if (migratedEntryOut) *migratedEntryOut = e.ident; break; }
     TPLogWrite(@"font", [NSString stringWithFormat:@"moved %lu imported files into %lu entries", (unsigned long)files.count, (unsigned long)entries.count]);
     return entries;
 }
 
 static NSArray<TPFontEntry *> *TPLoadEntries(void) {
+    NSString *migratedEntry = nil;
     os_unfair_lock_lock(&sIndexLock);
     NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:TPFontsIndexPath()];
     NSMutableArray<TPFontEntry *> *entries = [NSMutableArray array];
@@ -119,10 +122,11 @@ static NSArray<TPFontEntry *> *TPLoadEntries(void) {
             if (e.families.count && e.files.count) [entries addObject:e];
         }
     } else if (d.count) {
-        [entries addObjectsFromArray:TPMigrateIndex(d)];
+        [entries addObjectsFromArray:TPMigrateIndex(d, &migratedEntry)];
         TPSaveEntries(entries);
     }
     os_unfair_lock_unlock(&sIndexLock);
+    if (migratedEntry.length) [TPPrefs setString:migratedEntry forKey:TPKeyFontEntry];
     return entries;
 }
 
@@ -355,14 +359,14 @@ BOOL TPFontInstall(void) {
     sScale = sActiveScale / 100.0;
     sReplaced = [NSCache new];
     sReplaced.countLimit = 600;
-    sMade = [NSCache new];
-    sMade.countLimit = 600;
+    sMade = [NSHashTable weakObjectsHashTable];
     if (!family.length) {
         TPLogWrite(@"font", [NSString stringWithFormat:@"text size %ld%%", (long)sActiveScale]);
         return YES;
     }
     if (e) {
         sActiveEntry = [e.ident copy];
+        sActiveEntryFamilies = [e.families copy];
         for (NSString *file in e.files) TPFontRegister([TPFontsDir() stringByAppendingPathComponent:file]);
     }
     sActive = [family copy];
@@ -379,7 +383,10 @@ UIFont *TPFontReplace(UIFont *font) {
     if (name.length < 2 || ([name characterAtIndex:0] != '.' && ![name hasPrefix:@"PingFang"])) return font;
     UIFont *hit = [sReplaced objectForKey:font];
     if (hit) return hit;
-    if ([sMade objectForKey:font]) return font;
+    os_unfair_lock_lock(&sMadeLock);
+    BOOL alreadyMade = [sMade containsObject:font];
+    os_unfair_lock_unlock(&sMadeLock);
+    if (alreadyMade) return font;
     // Already the chosen font: an iOS family by its name; an imported one only when it comes from
     // its file, since iOS's own PingFang carries the same name and still has to be swapped.
     if (sActive && [font.familyName isEqualToString:sActive]) {
@@ -406,7 +413,9 @@ UIFont *TPFontReplace(UIFont *font) {
         }
         if (made) {
             out = made;
-            [sMade setObject:@YES forKey:out];
+            os_unfair_lock_lock(&sMadeLock);
+            [sMade addObject:out];
+            os_unfair_lock_unlock(&sMadeLock);
             static dispatch_once_t once;
             dispatch_once(&once, ^{
                 CTFontRef ct = (__bridge CTFontRef)made;
@@ -587,8 +596,8 @@ UIFontDescriptor *TPFontDescriptorFallback(UIFontDescriptor *descriptor) {
 + (NSArray<NSString *> *)systemFamilies {
     // A family registered from an imported file shows up in iOS's list too; leave those out.
     NSMutableSet *ours = [NSMutableSet set];
-    if (sActiveEntry) {
-        for (NSString *fam in TPEntryWithIdent(sActiveEntry).families) {
+    if (sActiveEntryFamilies.count) {
+        for (NSString *fam in sActiveEntryFamilies) {
             CTFontDescriptorRef q = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)@{ (id)kCTFontFamilyNameAttribute: fam });
             NSArray *found = CFBridgingRelease(CTFontDescriptorCreateMatchingFontDescriptors(q, NULL));
             CFRelease(q);

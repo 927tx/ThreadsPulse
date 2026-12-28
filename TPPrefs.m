@@ -208,7 +208,7 @@ static NSInteger TPIntMax(NSString *key) {
         id v = settings[k];
         if ([v isKindOfClass:[NSNumber class]]) {
             NSInteger n = [v integerValue];
-            if (n >= 0 && n <= TPIntMax(k)) { [self setInteger:n forKey:k]; applied++; }
+            if (n >= ([k isEqualToString:TPKeyFontScale] ? 80 : 0) && n <= TPIntMax(k)) { [self setInteger:n forKey:k]; applied++; }
         }
     }
     if ([settings[TPKeyNameParts] isKindOfClass:[NSString class]] && [settings[TPKeyNameParts] length] < 200) {
@@ -235,9 +235,10 @@ static NSInteger TPIntMax(NSString *key) {
         NSTimeInterval now = NSDate.date.timeIntervalSince1970;
         for (NSDictionary *e in root[@"mutedRules"]) {
             if (![e isKindOfClass:[NSDictionary class]] || ![e[@"rule"] isKindOfClass:[NSString class]]) continue;
-            NSString *r = e[@"rule"];
+            NSString *r = [(NSString *)e[@"rule"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             NSNumber *until = [e[@"until"] isKindOfClass:[NSNumber class]] ? e[@"until"] : nil;
-            if (!r.length || [rules containsObject:r] || (until && until.doubleValue <= now)) continue;
+            if (!r.length || [r rangeOfCharacterFromSet:NSCharacterSet.newlineCharacterSet].location != NSNotFound ||
+                [rules containsObject:r] || (until && until.doubleValue <= now)) continue;
             [rules addObject:r];
             // Also clears the old end time of a temporary mute that ran out here.
             [self setExpiry:until ? [NSDate dateWithTimeIntervalSince1970:until.doubleValue] : nil forMutedRule:r];
@@ -308,12 +309,15 @@ static NSString *const kTPRuleExpiryKey = @"tp_filter_rule_expiry";   // rule ->
     static BOOL lastByLine;
     NSString *raw = [self stringForKey:TPKeyFilterKeywords] ?: @"";
     BOOL byLine = [[self defaults] boolForKey:kTPRulesByLineKey];
-    if (!lastParsed || byLine != lastByLine || ![raw isEqualToString:lastRaw]) {
-        lastRaw = [raw copy];
-        lastByLine = byLine;
-        lastParsed = byLine ? TPRulesFromLines(raw) : [self parseMutedRules:raw];
+    NSArray<NSString *> *all;
+    @synchronized ([TPPrefs class]) {
+        if (!lastParsed || byLine != lastByLine || ![raw isEqualToString:lastRaw]) {
+            lastRaw = [raw copy];
+            lastByLine = byLine;
+            lastParsed = byLine ? TPRulesFromLines(raw) : [self parseMutedRules:raw];
+        }
+        all = lastParsed;
     }
-    NSArray<NSString *> *all = lastParsed;
     NSDictionary *exp = [[self defaults] dictionaryForKey:kTPRuleExpiryKey];
     if (!exp.count) return all;
     NSTimeInterval now = NSDate.date.timeIntervalSince1970;
@@ -514,9 +518,11 @@ static NSString *TPFormatDate(NSDate *date, NSString *template) {
     id old = [d objectForKey:@"tp_exact_time"];
     if (!old) return;
     // 1.30 added "With Year" as option 2; "With Seconds" moved from 2 to 3.
-    NSInteger mode = [old integerValue];
-    if (mode == 2 && ![d boolForKey:@"tp_time_format_v2"]) mode = 3;
-    if ([old isKindOfClass:[NSNumber class]] && ![self stringForKey:TPKeyTimeParts].length) [self applyExactTimeMode:mode];
+    if ([old isKindOfClass:[NSNumber class]] && ![self stringForKey:TPKeyTimeParts].length) {
+        NSInteger mode = [old integerValue];
+        if (mode == 2 && ![d boolForKey:@"tp_time_format_v2"]) mode = 3;
+        [self applyExactTimeMode:mode];
+    }
     [d removeObjectForKey:@"tp_exact_time"];
     [d removeObjectForKey:@"tp_time_format_v2"];
 }

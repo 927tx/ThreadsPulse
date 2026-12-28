@@ -1,5 +1,7 @@
 #import "TPDownloader.h"
 #import <malloc/malloc.h>
+#import <stdatomic.h>
+#import <os/lock.h>
 #import "TPVersion.h"
 #import "TPPrefs.h"
 #import "TPLocalization.h"
@@ -39,7 +41,8 @@ static NSMutableSet *sJobs;
 static NSMutableArray<NSArray<NSDictionary *> *> *sQueue;
 static BOOL sQueuePaused;
 // One video converts at a time; while it does, the next queued post may already download.
-static __weak id sConvertingJob;
+// Keep the owner alive after cancellation until its last worker has stopped.
+static TPDownloadJob *sConvertingJob;
 static NSMutableArray<void (^)(void)> *sConvertWaiters;
 static void TPStartNextJob(void);
 
@@ -62,7 +65,7 @@ static void TPStartNextJob(void);
     if ([name isEqualToString:@"adaptationset"]) _set = a;
     else if ([name isEqualToString:@"representation"]) {
         _rep = [NSMutableDictionary dictionary];
-        for (NSString *k in @[@"contentType", @"mimeType", @"codecs"]) if (_set[k]) _rep[k] = _set[k];
+        for (NSString *k in @[@"contentType", @"mimeType", @"codecs", @"width", @"height"]) if (_set[k]) _rep[k] = _set[k];
         [_rep addEntriesFromDictionary:a];
     } else if ([name isEqualToString:@"baseurl"] && _rep) {
         _inBaseURL = YES;
@@ -618,7 +621,9 @@ static NSString *TPDashDiag(NSString *label, NSArray *objs, NSInteger prog) {
 
 + (void)appendPendingReport:(NSString *)report {
     if (![TPPrefs boolForKey:TPKeyDebugToast] || !report.length) return;
-    sPendingReport = sPendingReport ? [sPendingReport stringByAppendingString:report] : [report copy];
+    @synchronized ([TPDownloader class]) {
+        sPendingReport = sPendingReport ? [sPendingReport stringByAppendingString:report] : [report copy];
+    }
 }
 
 + (id)ivarValue:(id)obj name:(NSString *)name {
@@ -840,6 +845,15 @@ static void TPAddToAlbumNamed(NSString *albumTitle, NSArray<NSString *> *assetID
     static dispatch_queue_t q;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ q = dispatch_queue_create("tp.album", DISPATCH_QUEUE_SERIAL); });
+    __block UIBackgroundTaskIdentifier bg = UIBackgroundTaskInvalid;
+    bg = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"tp.album" expirationHandler:^{
+        if (bg != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:bg]; bg = UIBackgroundTaskInvalid; }
+    }];
+    void (^endBG)(void) = ^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (bg != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:bg]; bg = UIBackgroundTaskInvalid; }
+        });
+    };
     dispatch_async(q, ^{
         NSUserDefaults *ud = [TPPrefs defaults];
         NSMutableDictionary *idMap = [[ud dictionaryForKey:@"tp_album_ids_by_name"] mutableCopy] ?: [NSMutableDictionary dictionary];
@@ -861,17 +875,18 @@ static void TPAddToAlbumNamed(NSString *albumTitle, NSArray<NSString *> *assetID
             } error:nil];
             if (newID) album = [PHAssetCollection fetchAssetCollectionsWithLocalIdentifiers:@[newID] options:nil].firstObject;
         }
-        if (!album) return;
+        if (!album) { endBG(); return; }
         if (![album.localIdentifier isEqualToString:savedID]) {
             idMap[title] = album.localIdentifier;
             [ud setObject:idMap forKey:@"tp_album_ids_by_name"];
             if ([title isEqualToString:@"Threads"]) [ud setObject:album.localIdentifier forKey:@"tp_album_id"];
         }
         PHFetchResult<PHAsset *> *assets = [PHAsset fetchAssetsWithLocalIdentifiers:assetIDs options:nil];
-        if (!assets.count) return;
+        if (!assets.count) { endBG(); return; }
         [[PHPhotoLibrary sharedPhotoLibrary] performChangesAndWait:^{
             [[PHAssetCollectionChangeRequest changeRequestForAssetCollection:album] addAssets:assets];
         } error:nil];
+        endBG();
     });
 }
 
@@ -963,6 +978,7 @@ static void TPStartNextJob(void) {
 
 @implementation TPDownloadJob {
     UIBackgroundTaskIdentifier _bgTask;
+    dispatch_group_t _mediaWrites;
     BOOL _wentBackground;
     NSInteger _resumeTries;
     id _bgObserver;
@@ -971,7 +987,10 @@ static void TPStartNextJob(void) {
     NSURLSession *_session;
     NSURLSessionDownloadTask *_task;
     TPCapsule *_hud;
-    BOOL _cancelled, _allowPhotos;
+    atomic_bool _cancelled;
+    BOOL _allowPhotos;
+    BOOL _converterRunning;  // Main queue only. False while waiting or paused.
+    id _resumeObserver;
     NSURL *_pendingFile;
     NSMutableArray<NSURL *> *_leftovers;
     NSMutableArray<NSString *> *_log;
@@ -1004,10 +1023,15 @@ static void TPStartNextJob(void) {
     NSString *_recordID;
     NSString *_stageDetail;
     BOOL _didTranscode;
+    id _saveRetryObs;
+    NSURL *_saveRetryFile;
 }
 
 - (instancetype)initWithItems:(NSArray<NSDictionary *> *)items {
     if ((self = [super init])) {
+        atomic_init(&_cancelled, false);
+        _bgTask = UIBackgroundTaskInvalid;
+        _mediaWrites = dispatch_group_create();
         _items = items;
         _leftovers = [NSMutableArray array];
         _log = [NSMutableArray array];
@@ -1018,14 +1042,29 @@ static void TPStartNextJob(void) {
         _savedIDs = [NSMutableArray array];
         _savedPlaces = [NSMutableArray array];
         _useAlbum = [TPPrefs boolForKey:TPKeySaveToAlbum] || [TPPrefs boolForKey:TPKeyAlbumByAuthor];
-        _extraReport = sPendingReport;
-        sPendingReport = nil;
+        @synchronized ([TPDownloader class]) {
+            _extraReport = sPendingReport;
+            sPendingReport = nil;
+        }
         _recordID = items.firstObject[@"tp_record"];
     }
     return self;
 }
 
+// Both expiration and normal completion run on the main queue.
+- (void)endDownloadBackgroundTask {
+    UIBackgroundTaskIdentifier task = _bgTask;
+    if (task == UIBackgroundTaskInvalid) return;
+    _bgTask = UIBackgroundTaskInvalid;
+    [UIApplication.sharedApplication endBackgroundTask:task];
+}
+
 - (void)start {
+    // Acquire the next job's task during the handoff, before any async Photos permission check.
+    __weak typeof(self) weak = self;
+    _bgTask = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"ThreadsPulse download" expirationHandler:^{
+        [weak endDownloadBackgroundTask];
+    }];
     if (!sJobs) sJobs = [NSMutableSet set];
     [sJobs addObject:self];
     [TPDownloadStore setRecord:_recordID status:1];
@@ -1079,13 +1118,6 @@ static void TPStartNextJob(void) {
 - (void)begin {
     if (_cancelled) return;   // from the download manager, while iOS was asking for access to Photos
     __weak typeof(self) weak = self;
-    // Keep running for a while if the user leaves Threads mid-download or mid-conversion.
-    _bgTask = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"ThreadsPulse download" expirationHandler:^{
-        typeof(self) s = weak;
-        if (!s || s->_bgTask == UIBackgroundTaskInvalid) return;
-        [UIApplication.sharedApplication endBackgroundTask:s->_bgTask];
-        s->_bgTask = UIBackgroundTaskInvalid;
-    }];
     _bgObserver = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil
                                                                     queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
         typeof(self) s = weak;
@@ -1129,7 +1161,11 @@ static void TPStartNextJob(void) {
                                               [NSString stringWithFormat:@"tp_%@", NSUUID.UUID.UUIDString]]];
                 if (![NSFileManager.defaultManager moveItemAtURL:loc toURL:dst error:nil]) dst = nil;
             }
-            dispatch_async(dispatch_get_main_queue(), ^{ [weak prefetchDone:key file:dst]; });
+            dispatch_async(dispatch_get_main_queue(), ^{
+                typeof(self) s = weak;
+                if (!s) { if (dst) [NSFileManager.defaultManager removeItemAtURL:dst error:nil]; return; }
+                [s prefetchDone:key file:dst];
+            });
         }];
         _prefetch[key] = t;
         [_allTasks addObject:t];
@@ -1187,26 +1223,54 @@ static void TPStartNextJob(void) {
 - (void)queueChanged { [_hud setRows:[self rows]]; }
 
 - (void)jobEnded {
-    if (_didTranscode && _saved > 0 && !_cancelled) TPPostTranscodeNotification(_saved);
     [NSNotificationCenter.defaultCenter removeObserver:self name:@"TPQueueChanged" object:nil];
     if (_bgObserver) { [NSNotificationCenter.defaultCenter removeObserver:_bgObserver]; _bgObserver = nil; }
-    if (_bgTask != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:_bgTask]; _bgTask = UIBackgroundTaskInvalid; }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        TPStartNextJob();
-    });
+    dispatch_group_t closing = dispatch_group_create();
+    dispatch_queue_t main = dispatch_get_main_queue();
+
+    // Keep the same queue delay, independent of disk and thumbnail work. The
+    // scheduler rechecks pause, removal and jobs already started by conversion.
+    if (sQueue.count && !sQueuePaused) {
+        dispatch_group_enter(closing);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), main, ^{
+            TPStartNextJob();
+            dispatch_group_leave(closing);
+        });
+    }
+
+    // Commit the terminal state immediately, even if a thumbnail takes seconds.
+    dispatch_group_enter(closing);
+    [TPDownloadStore flushHistoryWithCompletion:^{
+        if (!self->_didTranscode || self->_cancelled) { dispatch_group_leave(closing); return; }
+        TPPostTranscodeNotification(self->_saved, ^{ dispatch_group_leave(closing); });
+    }];
+
+    // Nonblocking check. Only work still outstanding for this job needs a
+    // second snapshot after the file names have been applied on the main queue.
+    if (dispatch_group_wait(_mediaWrites, DISPATCH_TIME_NOW) != 0) {
+        dispatch_group_enter(closing);
+        dispatch_group_notify(_mediaWrites, main, ^{
+            [TPDownloadStore flushHistoryWithCompletion:^{ dispatch_group_leave(closing); }];
+        });
+    }
+    dispatch_group_notify(closing, main, ^{ [self endDownloadBackgroundTask]; });
 }
 
 - (void)cancel {
-    if (_cancelled) return;
-    _cancelled = YES;
-    [self jobEnded];
+    if (atomic_exchange(&_cancelled, true)) return;
+    if (_resumeObserver) { [NSNotificationCenter.defaultCenter removeObserver:_resumeObserver]; _resumeObserver = nil; }
+    if (_saveRetryObs) { [NSNotificationCenter.defaultCenter removeObserver:_saveRetryObs]; _saveRetryObs = nil; }
+    if (_saveRetryFile) { [NSFileManager.defaultManager removeItemAtURL:_saveRetryFile error:nil]; _saveRetryFile = nil; }
+    if (_pendingFile) { [NSFileManager.defaultManager removeItemAtURL:_pendingFile error:nil]; _pendingFile = nil; }
     [self stopTimersAndPrefetch];
     [_export cancelExport];
-    [self cleanupDash];
+    // Active readers still own the input files and converter until their callback.
+    if (!_converterRunning) [self cleanupDash];
     [_session invalidateAndCancel];
     for (NSURL *f in _leftovers) [NSFileManager.defaultManager removeItemAtURL:f error:nil];
     [sJobs removeObject:self];
     [TPDownloadStore setRecord:_recordID status:4];
+    [self jobEnded];
     [NSNotificationCenter.defaultCenter postNotificationName:@"TPQueueChanged" object:nil];
 }
 
@@ -1421,12 +1485,15 @@ static void TPStartNextJob(void) {
 }
 
 - (void)URLSession:(NSURLSession *)s downloadTask:(NSURLSessionDownloadTask *)t didFinishDownloadingToURL:(NSURL *)loc {
-    if (t != _task) return;
+    if (t != _task || _cancelled) return;
     NSInteger code = [t.response isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)t.response statusCode] : 200;
     if (code < 200 || code >= 300) return;
     NSURL *dst = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
                                          [NSString stringWithFormat:@"tp_%@", NSUUID.UUID.UUIDString]]];
-    if ([NSFileManager.defaultManager moveItemAtURL:loc toURL:dst error:nil]) _pendingFile = dst;
+    if ([NSFileManager.defaultManager moveItemAtURL:loc toURL:dst error:nil]) {
+        if (_pendingFile) [NSFileManager.defaultManager removeItemAtURL:_pendingFile error:nil];
+        _pendingFile = dst;
+    }
 }
 
 - (void)URLSession:(NSURLSession *)s task:(NSURLSessionTask *)t didCompleteWithError:(NSError *)error {
@@ -1437,6 +1504,7 @@ static void TPStartNextJob(void) {
         _pendingFile = nil;
         [self handleDownloadedFile:f];
     } else {
+        if (_pendingFile) { [NSFileManager.defaultManager removeItemAtURL:_pendingFile error:nil]; _pendingFile = nil; }
         NSInteger code = [t.response isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)t.response statusCode] : 0;
         [self note:[NSString stringWithFormat:@"HTTP %ld %@", (long)code, error.localizedDescription ?: @""]];
         _urlIndex++;
@@ -1459,7 +1527,7 @@ static void TPStartNextJob(void) {
         NSURL *named = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
                                                [NSString stringWithFormat:@"threads_%@.%@", NSUUID.UUID.UUIDString, ext]]];
         if ([NSFileManager.defaultManager moveItemAtURL:file toURL:named error:nil]) {
-            [TPDownloadStore keepFile:named record:_recordID item:[self recordIndex]];
+            [TPDownloadStore keepFile:named record:_recordID item:[self recordIndex] pending:_mediaWrites];
             [_leftovers addObject:named]; _saved++;
         } else { _failed++; }
         [self nextItem];
@@ -1504,9 +1572,14 @@ static void TPStartNextJob(void) {
     if (ext) {
         NSURL *img = [NSURL fileURLWithPath:[file.path stringByAppendingPathExtension:ext]];
         [NSFileManager.defaultManager moveItemAtURL:file toURL:img error:nil];
-        [TPDownloadStore keepFile:img record:_recordID item:[self recordIndex]];
+        NSInteger recIdx = [self recordIndex];
         [self saveType:PHAssetResourceTypePhoto file:img data:nil ext:ext completion:^(BOOL ok, NSError *e) {
-            if (ok) { [NSFileManager.defaultManager removeItemAtURL:img error:nil]; [self itemDone:YES]; return; }
+            if (ok) {
+                [TPDownloadStore keepFile:img record:self->_recordID item:recIdx pending:self->_mediaWrites];
+                [NSFileManager.defaultManager removeItemAtURL:img error:nil];
+                [self itemDone:YES];
+                return;
+            }
             [self note:[NSString stringWithFormat:@"%@ save file: %@", magic, e.localizedDescription ?: @"?"]];
             [self saveDecodedImageAt:img magic:magic];
         }];
@@ -1524,7 +1597,8 @@ static void TPStartNextJob(void) {
 // Photos refuses or interrupts a save while the app is in the background (error 3301). The
 // converted file is kept and saved again once Threads is back in front.
 - (void)saveVideoFile:(NSURL *)file attempt:(NSInteger)attempt completion:(void (^)(BOOL ok))completion {
-    if (attempt == 0) [TPDownloadStore keepFile:file record:_recordID item:[self recordIndex]];
+    if (_cancelled) { [NSFileManager.defaultManager removeItemAtURL:file error:nil]; return; }
+    NSInteger recIdx = [self recordIndex];
     [self saveType:PHAssetResourceTypeVideo file:file data:nil ext:file.pathExtension.length ? file.pathExtension.lowercaseString : @"mp4"
         completion:^(BOOL ok, NSError *e) {
         BOOL interrupted = !ok && attempt < 2 &&
@@ -1532,20 +1606,30 @@ static void TPStartNextJob(void) {
              UIApplication.sharedApplication.applicationState != UIApplicationStateActive);
         if (interrupted && !self->_cancelled) {
             [self note:[NSString stringWithFormat:@"save video interrupted (%ld), retry when active", (long)e.code]];
-            void (^retry)(void) = ^{ [self saveVideoFile:file attempt:attempt + 1 completion:completion]; };
+            self->_saveRetryFile = file;
+            __weak typeof(self) weak = self;
+            void (^retry)(void) = ^{
+                typeof(self) s = weak;
+                if (!s || s->_cancelled) { [NSFileManager.defaultManager removeItemAtURL:file error:nil]; return; }
+                s->_saveRetryFile = nil;
+                [s saveVideoFile:file attempt:attempt + 1 completion:completion];
+            };
             if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), retry);
             } else {
                 [self->_hud setProgress:-1 subtitle:TPL(@"Paused — continues when you return to Threads")];
-                __block id obs = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
-                                                                                  queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-                    [NSNotificationCenter.defaultCenter removeObserver:obs];
-                    obs = nil;
+                if (self->_saveRetryObs) { [NSNotificationCenter.defaultCenter removeObserver:self->_saveRetryObs]; self->_saveRetryObs = nil; }
+                self->_saveRetryObs = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
+                                                                                      queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+                    typeof(self) s = weak;
+                    if (s && s->_saveRetryObs) { [NSNotificationCenter.defaultCenter removeObserver:s->_saveRetryObs]; s->_saveRetryObs = nil; }
                     retry();
                 }];
             }
             return;
         }
+        if (self->_saveRetryFile == file) self->_saveRetryFile = nil;
+        if (ok) [TPDownloadStore keepFile:file record:self->_recordID item:recIdx pending:self->_mediaWrites];
         [NSFileManager.defaultManager removeItemAtURL:file error:nil];
         if (!ok) [self note:[NSString stringWithFormat:@"save video: %@", e.localizedDescription ?: @"?"]];
         completion(ok);
@@ -1574,30 +1658,34 @@ static void TPSetTranscodeIdleDisabled(BOOL disabled) {
     });
 }
 
-static void TPPostTranscodeNotification(NSInteger savedCount) {
-    if (savedCount <= 0) return;
+// `done` runs once, on any queue, when iOS has taken the notification or none is sent.
+static void TPPostTranscodeNotification(NSInteger savedCount, dispatch_block_t done) {
+    if (savedCount <= 0) { done(); return; }
     dispatch_async(dispatch_get_main_queue(), ^{
         // Only post a system notification when the app is not active in the foreground.
-        if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) return;
+        if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) { done(); return; }
         UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
         [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-            void (^deliver)(void) = ^{
+            void (^deliver)(dispatch_block_t) = ^(dispatch_block_t delivered) {
                 UNMutableNotificationContent *content = [UNMutableNotificationContent new];
                 content.title = @"ThreadsPulse";
                 content.body = [NSString stringWithFormat:TPL(@"Video conversion finished (%ld saved)"), (long)savedCount];
                 content.sound = [UNNotificationSound defaultSound];
                 UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:NSUUID.UUID.UUIDString content:content trigger:nil];
-                [center addNotificationRequest:req withCompletionHandler:nil];
+                [center addNotificationRequest:req withCompletionHandler:^(NSError *err) { if (delivered) delivered(); }];
             };
             if (settings.authorizationStatus == UNAuthorizationStatusAuthorized ||
                 settings.authorizationStatus == UNAuthorizationStatusProvisional) {
-                deliver();
-            } else if (settings.authorizationStatus == UNAuthorizationStatusNotDetermined) {
+                deliver(done);
+                return;
+            }
+            if (settings.authorizationStatus == UNAuthorizationStatusNotDetermined) {
                 [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
                                       completionHandler:^(BOOL granted, NSError *err) {
-                    if (granted) deliver();
+                    if (granted) deliver(nil);
                 }];
             }
+            done();   // Not allowed, or the question is still open: don't wait for the answer.
         }];
     });
 }
@@ -1637,13 +1725,14 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
 }
 
 - (void)cleanupDash {
-    [self releaseConverter];
+    _converterRunning = NO;
     if (_dashVideoFile) [NSFileManager.defaultManager removeItemAtURL:_dashVideoFile error:nil];
     if (_dashAudioFile) [NSFileManager.defaultManager removeItemAtURL:_dashAudioFile error:nil];
     _dashVideoFile = _dashAudioFile = nil;
     _dashStage = 0;
     _stageDetail = nil;
     _export = nil;
+    [self releaseConverter];
 }
 
 - (void)startDash {
@@ -1656,7 +1745,7 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
 
 // Any DASH failure drops back to the progressive (720p) URLs of the same item.
 - (void)dashFailed:(NSString *)why {
-    if (_cancelled) return;
+    if (_cancelled) { [self cleanupDash]; return; }
     if ([_items[_index][@"progressiveConvert"] boolValue]) {
         // The progressive file itself needed converting; downloading it again won't help.
         [self note:[@"convert: " stringByAppendingString:why]];
@@ -1705,6 +1794,7 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
 }
 
 - (void)mergeDash {
+    _converterRunning = YES;
     _dashStage = 3;
     NSString *audioCodec = _items[_index][@"dashAudioCodec"];
     BOOL audioNeedsEncode = _dashAudioFile && audioCodec.length && ![audioCodec hasPrefix:@"mp4a"];
@@ -1747,7 +1837,12 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
         }
 
         AVAssetExportSession *ex = [[AVAssetExportSession alloc] initWithAsset:comp presetName:AVAssetExportPresetPassthrough];
-        NSString *type = [ex.supportedFileTypes containsObject:AVFileTypeMPEG4] ? AVFileTypeMPEG4 : AVFileTypeQuickTimeMovie;
+        NSString *type = [ex.supportedFileTypes containsObject:AVFileTypeMPEG4] ? AVFileTypeMPEG4
+                       : ([ex.supportedFileTypes containsObject:AVFileTypeQuickTimeMovie] ? AVFileTypeQuickTimeMovie : nil);
+        if (!ex || !type) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [self dashFailed:@"export: unsupported"]; });
+            return;
+        }
         NSString *ext = [type isEqualToString:AVFileTypeMPEG4] ? @"mp4" : @"mov";
         NSURL *out = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
                                              [NSString stringWithFormat:@"threads_%@.%@", NSUUID.UUID.UUIDString, ext]]];
@@ -1755,12 +1850,11 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
         ex.outputFileType = type;
         ex.shouldOptimizeForNetworkUse = YES;
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (self->_cancelled) return;
+            if (self->_cancelled) { [self cleanupDash]; return; }
             self->_export = ex;
             [ex exportAsynchronouslyWithCompletionHandler:^{
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (self->_cancelled) { [NSFileManager.defaultManager removeItemAtURL:out error:nil]; return; }
-                    if (ex.status != AVAssetExportSessionStatusCompleted) {
+                    if (self->_cancelled || ex.status != AVAssetExportSessionStatusCompleted) {
                         [NSFileManager.defaultManager removeItemAtURL:out error:nil];
                         [self dashFailed:[@"export: " stringByAppendingString:ex.error.localizedDescription ?: @"?"]];
                         return;
@@ -1782,14 +1876,16 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
     }
     [self cleanupDash];
     if (!_allowPhotos) {
-        [TPDownloadStore keepFile:file record:_recordID item:[self recordIndex]];
+        [TPDownloadStore keepFile:file record:_recordID item:[self recordIndex] pending:_mediaWrites];
         [_leftovers addObject:file];
         _saved++;
         [self nextItem];
         return;
     }
+    BOOL progressiveConvert = [item[@"progressiveConvert"] boolValue];
     [self saveVideoFile:file completion:^(BOOL ok) {
         if (ok) { [self itemDone:YES]; return; }
+        if (progressiveConvert) { [self itemDone:NO]; return; }
         // Photos rejected the merged file: try the progressive MP4 instead.
         self->_urlIndex = 0;
         [self tryCurrent];
@@ -1813,8 +1909,11 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
 }
 
 - (void)saveJPEGData:(NSData *)jpeg completion:(void (^)(BOOL ok, NSError *e))completion {
-    [TPDownloadStore keepData:jpeg extension:@"jpg" record:_recordID item:[self recordIndex]];
-    [self saveType:PHAssetResourceTypePhoto file:nil data:jpeg ext:@"jpg" completion:completion];
+    NSInteger recIdx = [self recordIndex];
+    [self saveType:PHAssetResourceTypePhoto file:nil data:jpeg ext:@"jpg" completion:^(BOOL ok, NSError *e) {
+        if (ok) [TPDownloadStore keepData:jpeg extension:@"jpg" record:self->_recordID item:recIdx pending:self->_mediaWrites];
+        completion(ok, e);
+    }];
 }
 
 - (void)tryNextURL {
@@ -1867,7 +1966,10 @@ static void TPPostTranscodeNotification(NSInteger savedCount) {
         assetID = r.placeholderForCreatedAsset.localIdentifier;
     } completionHandler:^(BOOL ok, NSError *e) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (self->_cancelled) return;
+            if (self->_cancelled) {
+                if (file) [NSFileManager.defaultManager removeItemAtURL:file error:nil];
+                return;
+            }
             if (ok && assetID) {
                 [self->_savedIDs addObject:assetID];
                 [self->_savedPlaces addObject:@(place)];
@@ -1972,7 +2074,9 @@ static NSString *TPTranscodeTarget(NSString *codec) {
 }
 
 static NSDictionary *TPAVColorProps(TPColorInfo c) {
-    NSString *prim = c.cp == 9 ? AVVideoColorPrimaries_ITU_R_2020 : (c.cp == 6 ? AVVideoColorPrimaries_SMPTE_C : AVVideoColorPrimaries_ITU_R_709_2);
+    NSString *prim = c.cp == 9 ? AVVideoColorPrimaries_ITU_R_2020
+                   : c.cp == 12 ? AVVideoColorPrimaries_P3_D65
+                   : (c.cp == 6 ? AVVideoColorPrimaries_SMPTE_C : AVVideoColorPrimaries_ITU_R_709_2);
     NSString *tf = c.tc == 18 ? AVVideoTransferFunction_ITU_R_2100_HLG
                  : c.tc == 16 ? AVVideoTransferFunction_SMPTE_ST_2084_PQ : AVVideoTransferFunction_ITU_R_709_2;
     NSString *mat = (c.mc == 9 || c.mc == 10) ? AVVideoYCbCrMatrix_ITU_R_2020 : (c.mc == 6 ? AVVideoYCbCrMatrix_ITU_R_601_4 : AVVideoYCbCrMatrix_ITU_R_709_2);
@@ -1980,7 +2084,9 @@ static NSDictionary *TPAVColorProps(TPColorInfo c) {
 }
 
 static void TPAttachColor(CVPixelBufferRef pb, TPColorInfo c) {
-    CFStringRef prim = c.cp == 9 ? kCVImageBufferColorPrimaries_ITU_R_2020 : (c.cp == 6 ? kCVImageBufferColorPrimaries_SMPTE_C : kCVImageBufferColorPrimaries_ITU_R_709_2);
+    CFStringRef prim = c.cp == 9 ? kCVImageBufferColorPrimaries_ITU_R_2020
+                     : c.cp == 12 ? kCVImageBufferColorPrimaries_P3_D65
+                     : (c.cp == 6 ? kCVImageBufferColorPrimaries_SMPTE_C : kCVImageBufferColorPrimaries_ITU_R_709_2);
     CFStringRef tf = c.tc == 18 ? kCVImageBufferTransferFunction_ITU_R_2100_HLG
                    : c.tc == 16 ? kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ : kCVImageBufferTransferFunction_ITU_R_709_2;
     CFStringRef mat = (c.mc == 9 || c.mc == 10) ? kCVImageBufferYCbCrMatrix_ITU_R_2020 : (c.mc == 6 ? kCVImageBufferYCbCrMatrix_ITU_R_601_4 : kCVImageBufferYCbCrMatrix_ITU_R_709_2);
@@ -1994,12 +2100,18 @@ static void TPAttachColor(CVPixelBufferRef pb, TPColorInfo c) {
 static void TPFillPlanar(CVPixelBufferRef pb, BOOL dst10,
                          const uint8_t *py, const uint8_t *pu, const uint8_t *pv,
                          ptrdiff_t sy, ptrdiff_t suv, int w, int h, int srcBits) {
-    CVPixelBufferLockBaseAddress(pb, 0);
+    if (!pb || !py || !pu || !pv || w <= 0 || h <= 0) return;
+    if (CVPixelBufferLockBaseAddress(pb, 0) != kCVReturnSuccess) return;
     size_t W = MIN((size_t)w, CVPixelBufferGetWidth(pb));
     size_t H = MIN((size_t)h, CVPixelBufferGetHeight(pb));
-    size_t cw = (W + 1) / 2, ch = (H + 1) / 2;
+    size_t cw = MIN((W + 1) / 2, CVPixelBufferGetWidthOfPlane(pb, 1));
+    size_t ch = MIN((H + 1) / 2, CVPixelBufferGetHeightOfPlane(pb, 1));
     uint8_t *dY = CVPixelBufferGetBaseAddressOfPlane(pb, 0), *dUV = CVPixelBufferGetBaseAddressOfPlane(pb, 1);
     size_t dsY = CVPixelBufferGetBytesPerRowOfPlane(pb, 0), dsUV = CVPixelBufferGetBytesPerRowOfPlane(pb, 1);
+    if (!dY || !dUV) { CVPixelBufferUnlockBaseAddress(pb, 0); return; }
+    size_t sampleBytes = dst10 ? 2 : 1;
+    W = MIN(W, dsY / sampleBytes);
+    cw = MIN(cw, dsUV / (2 * sampleBytes));
     BOOL src16 = srcBits > 8;
 
     if (!dst10 && !src16) {
@@ -2078,6 +2190,7 @@ static BOOL TPAppendPB(AVAssetWriterInputPixelBufferAdaptor *adaptor, CVPixelBuf
     Dav1dContext *_dav1d;
     int64_t _lastPTS;
     CVPixelBufferPoolRef _hdrPool;
+    int _hdrPoolW, _hdrPoolH;
     VTPixelTransferSessionRef _xfer;
 }
 
@@ -2188,11 +2301,15 @@ static BOOL TPAppendPB(AVAssetWriterInputPixelBufferAdaptor *adaptor, CVPixelBuf
     } else {
         // Fill a 10-bit buffer tagged with the source HDR colour, then let VideoToolbox convert
         // it into the 8-bit BT.709 buffer the H.264 encoder takes.
-        if (!_hdrPool) {
+        if (!_hdrPool || _hdrPoolW != w || _hdrPoolH != h) {
+            if (_hdrPool) { CVPixelBufferPoolRelease(_hdrPool); _hdrPool = NULL; }
             NSDictionary *attrs = @{ (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange),
                                      (id)kCVPixelBufferWidthKey: @(w), (id)kCVPixelBufferHeightKey: @(h),
                                      (id)kCVPixelBufferIOSurfacePropertiesKey: @{} };
-            CVPixelBufferPoolCreate(NULL, NULL, (__bridge CFDictionaryRef)attrs, &_hdrPool);
+            if (CVPixelBufferPoolCreate(NULL, NULL, (__bridge CFDictionaryRef)attrs, &_hdrPool) == kCVReturnSuccess) {
+                _hdrPoolW = w;
+                _hdrPoolH = h;
+            }
         }
         if (!_xfer) {
             if (VTPixelTransferSessionCreate(NULL, &_xfer) != noErr) { CVPixelBufferRelease(out); _error = @"tone map: session"; return NO; }
@@ -2285,9 +2402,11 @@ static BOOL TPAppendPB(AVAssetWriterInputPixelBufferAdaptor *adaptor, CVPixelBuf
     for (int i = 0; i < 64; i++) {
         Dav1dPicture p = {0};
         int r = dav1d_get_picture(_dav1d, &p);
-        if (r < 0) return YES;
-        BOOL ok = p.p.layout == DAV1D_PIXEL_LAYOUT_I420 &&
-                  [self emit:p.data[0] u:p.data[1] v:p.data[2] sy:p.stride[0] suv:p.stride[1] w:p.p.w h:p.p.h bits:p.p.bpc pts:p.m.timestamp];
+        if (r == DAV1D_ERR(EAGAIN)) return YES;
+        if (r < 0) { _error = [NSString stringWithFormat:@"dav1d: flush %d", r]; return NO; }
+        BOOL ok = YES;
+        if (p.p.layout != DAV1D_PIXEL_LAYOUT_I420) { _error = [NSString stringWithFormat:@"dav1d: layout %d", p.p.layout]; ok = NO; }
+        else ok = [self emit:p.data[0] u:p.data[1] v:p.data[2] sy:p.stride[0] suv:p.stride[1] w:p.p.w h:p.p.h bits:p.p.bpc pts:p.m.timestamp];
         dav1d_picture_unref(&p);
         if (!ok) return NO;
     }
@@ -2324,6 +2443,7 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
 @implementation TPDownloadJob (Transcode)
 
 - (void)transcodeDash {
+    _converterRunning = YES;
     NSURL *vFile = _dashVideoFile, *aFile = _dashAudioFile;
     NSInteger index = _index;
     NSString *codec = _items[_index][@"dashCodec"] ?: @"";
@@ -2342,9 +2462,11 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) s = weak;
                 if (!s) return;
+                s->_converterRunning = NO;
+                if (s->_cancelled) { [s cleanupDash]; return; }
                 // iOS stops hardware video encoding once Threads is in the background. If that's
                 // what broke the conversion, pick it up again when the user returns.
-                if (s->_wentBackground && s->_resumeTries < 2 && !s->_cancelled) {
+                if (s->_wentBackground && s->_resumeTries < 2) {
                     s->_resumeTries++;
                     [s note:[@"paused in background: " stringByAppendingString:why]];
                     s->_stageDetail = TPL(@"Paused — continues when you return to Threads");
@@ -2359,13 +2481,13 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
                         });
                         return;
                     }
-                    __block id obs = nil;
-                    obs = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
+                    s->_resumeObserver = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
                                                                            queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-                        [NSNotificationCenter.defaultCenter removeObserver:obs];
-                        obs = nil;
                         typeof(self) s2 = weak;
-                        if (s2 && !s2->_cancelled) [s2 transcodeDash];
+                        if (!s2 || !s2->_resumeObserver) return;
+                        [NSNotificationCenter.defaultCenter removeObserver:s2->_resumeObserver];
+                        s2->_resumeObserver = nil;
+                        if (!s2->_cancelled) [s2 transcodeDash];
                     }];
                     return;
                 }
@@ -2455,6 +2577,7 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
 
         CGSize sz = vt.naturalSize;
         NSInteger W = (NSInteger)fabs(sz.width), H = (NSInteger)fabs(sz.height);
+        if (softVideo && (W <= 0 || H <= 0)) { fail(@"transcode: invalid dimensions"); return; }
         NSInteger pixels = W * H;
         // ~7 Mbps (H.264) / ~5.5 Mbps (HEVC) at 1080x1920 — far above the 1.5–8 Mbps source.
         NSInteger bitrate = (NSInteger)(pixels * (hevc10 ? 2.7 : 3.5));
@@ -2500,19 +2623,31 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
         }
 
         if (![vr startReading]) { fail([@"read: " stringByAppendingString:vr.error.localizedDescription ?: @"?"]); return; }
-        if (ar && ![ar startReading]) { fail([@"audio read: " stringByAppendingString:ar.error.localizedDescription ?: @"?"]); return; }
-        if (![w startWriting]) { [vr cancelReading]; fail([@"encode: " stringByAppendingString:w.error.localizedDescription ?: @"?"]); return; }
+        if (ar && ![ar startReading]) { [vr cancelReading]; fail([@"audio read: " stringByAppendingString:ar.error.localizedDescription ?: @"?"]); return; }
+        if (![w startWriting]) { [vr cancelReading]; [ar cancelReading]; fail([@"encode: " stringByAppendingString:w.error.localizedDescription ?: @"?"]); return; }
         dec.writer = w;
-        dec.shouldStop = ^BOOL { typeof(self) s3 = weak; return !s3 || s3->_cancelled; };
         [w startSessionAtSourceTime:vt.timeRange.start];
 
         double total = CMTimeGetSeconds(vt.timeRange.duration);
         double start = CMTimeGetSeconds(vt.timeRange.start);
         CMTime videoEnd = CMTimeRangeGetEnd(vt.timeRange);
         dispatch_group_t g = dispatch_group_create();
-        __block BOOL aborted = NO;
+        __block atomic_bool aborted = ATOMIC_VAR_INIT(false);
+        __block atomic_bool hasAudioError = ATOMIC_VAR_INIT(false);
+        __block os_unfair_lock errLock = OS_UNFAIR_LOCK_INIT;
         __block NSString *audioError = nil;
         __block CFAbsoluteTime lastUI = 0;
+
+        void (^setAudioError)(NSString *) = ^(NSString *msg) {
+            os_unfair_lock_lock(&errLock);
+            if (!audioError) audioError = msg;
+            os_unfair_lock_unlock(&errLock);
+            atomic_store(&hasAudioError, true);
+        };
+        dec.shouldStop = ^BOOL {
+            typeof(self) s3 = weak;
+            return !s3 || s3->_cancelled || atomic_load(&aborted) || atomic_load(&hasAudioError);
+        };
 
         dispatch_queue_t qv = dispatch_queue_create("tp.transcode.video", DISPATCH_QUEUE_SERIAL);
         dispatch_group_enter(g);
@@ -2520,18 +2655,24 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
         void (^finishVideo)(BOOL) = ^(BOOL bad) {
             if (videoDone) return;
             videoDone = YES;
-            if (bad) { aborted = YES; [vr cancelReading]; }
+            if (bad) { atomic_store(&aborted, true); [vr cancelReading]; }
             if (w.status == AVAssetWriterStatusWriting) [wv markAsFinished];
             dispatch_group_leave(g);
         };
         [wv requestMediaDataWhenReadyOnQueue:qv usingBlock:^{
             while (!videoDone && wv.isReadyForMoreMediaData) {
                 typeof(self) strong = weak;
-                if (!strong || strong->_cancelled) { finishVideo(YES); return; }
+                if (!strong || strong->_cancelled || atomic_load(&aborted) || atomic_load(&hasAudioError)) { finishVideo(YES); return; }
                 CMSampleBufferRef sb = [vo copyNextSampleBuffer];
                 if (!sb) { finishVideo(dec ? ![dec flush] : NO); return; }
                 double t = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb));
-                BOOL ok = dec ? [dec decodeSample:sb] : [wv appendSampleBuffer:sb];
+                BOOL ok = NO;
+                if (dec) {
+                    ok = [dec decodeSample:sb];
+                } else {
+                    @try { ok = (w.status == AVAssetWriterStatusWriting) && [wv appendSampleBuffer:sb]; }
+                    @catch (NSException *e) { ok = NO; }
+                }
                 CFRelease(sb);
                 if (!ok) { finishVideo(YES); return; }
                 CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
@@ -2569,14 +2710,18 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
             };
             [wa requestMediaDataWhenReadyOnQueue:qa usingBlock:^{
                 while (!audioDone && wa.isReadyForMoreMediaData) {
-                    CMSampleBufferRef sb = aborted ? NULL : [ao copyNextSampleBuffer];
-                    if (!sb && !aborted && ar.status == AVAssetReaderStatusFailed)
-                        audioError = [@"audio decode: " stringByAppendingString:ar.error.localizedDescription ?: @"?"];
+                    typeof(self) job = weak;
+                    BOOL stop = !job || job->_cancelled || atomic_load(&aborted);
+                    CMSampleBufferRef sb = stop ? NULL : [ao copyNextSampleBuffer];
+                    if (!sb && !stop && ar.status == AVAssetReaderStatusFailed)
+                        setAudioError([@"audio decode: " stringByAppendingString:ar.error.localizedDescription ?: @"?"]);
                     if (sb && CMTimeCompare(CMSampleBufferGetPresentationTimeStamp(sb), videoEnd) >= 0) { CFRelease(sb); sb = NULL; }
                     BOOL ok = NO;
                     if (sb) {
-                        ok = [wa appendSampleBuffer:sb];
-                        if (!ok) audioError = [@"audio write: " stringByAppendingString:w.error.localizedDescription ?: @"?"];
+                        @try { ok = (w.status == AVAssetWriterStatusWriting) && [wa appendSampleBuffer:sb]; }
+                        @catch (NSException *e) { ok = NO; setAudioError([@"audio write: " stringByAppendingString:e.reason ?: @"?"]); }
+                        if (!ok && !atomic_load(&hasAudioError))
+                            setAudioError([@"audio write: " stringByAppendingString:w.error.localizedDescription ?: @"?"]);
                         CFRelease(sb);
                     }
                     if (!ok) { finishAudio(); return; }
@@ -2590,7 +2735,7 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
         dispatch_source_set_timer(watch, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 4);
         dispatch_source_set_event_handler(watch, ^{
             typeof(self) s4 = weak;
-            if (!aborted && !audioError && w.status != AVAssetWriterStatusFailed && s4 && !s4->_cancelled) return;
+            if (!atomic_load(&aborted) && !atomic_load(&hasAudioError) && w.status != AVAssetWriterStatusFailed && s4 && !s4->_cancelled) return;
             dispatch_async(qv, ^{ finishVideo(YES); });
             if (qa) dispatch_async(qa, finishAudio);
         });
@@ -2598,8 +2743,12 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
 
         dispatch_group_notify(g, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             dispatch_source_cancel(watch);
-            if (aborted || audioError || vr.status == AVAssetReaderStatusFailed || w.status == AVAssetWriterStatusFailed) {
-                NSString *why = dec.error ?: audioError ?: vr.error.localizedDescription ?: w.error.localizedDescription ?: @"cancelled";
+            os_unfair_lock_lock(&errLock);
+            NSString *aErr = audioError;
+            os_unfair_lock_unlock(&errLock);
+            typeof(self) job = weak;
+            if (!job || job->_cancelled || atomic_load(&aborted) || aErr || vr.status == AVAssetReaderStatusFailed || w.status == AVAssetWriterStatusFailed) {
+                NSString *why = dec.error ?: aErr ?: vr.error.localizedDescription ?: w.error.localizedDescription ?: @"cancelled";
                 [w cancelWriting];
                 [NSFileManager.defaultManager removeItemAtURL:out error:nil];
                 fail([@"transcode: " stringByAppendingString:why]);
@@ -2608,10 +2757,14 @@ static BOOL TPCanHardwareDecode(AVAsset *asset, AVAssetTrack *track, BOOL tenBit
             [w finishWritingWithCompletionHandler:^{
                 dispatch_async(dispatch_get_main_queue(), ^{
                     typeof(self) strong = weak;
-                    if (!strong || strong->_cancelled) { [NSFileManager.defaultManager removeItemAtURL:out error:nil]; return; }
+                    if (!strong || strong->_cancelled) {
+                        [NSFileManager.defaultManager removeItemAtURL:out error:nil];
+                        [strong cleanupDash];
+                        return;
+                    }
                     if (w.status != AVAssetWriterStatusCompleted) {
                         [NSFileManager.defaultManager removeItemAtURL:out error:nil];
-                        [strong dashFailed:[@"finish: " stringByAppendingString:w.error.localizedDescription ?: @"?"]];
+                        fail([@"finish: " stringByAppendingString:w.error.localizedDescription ?: @"?"]);
                         return;
                     }
                     [strong dashMerged:out];

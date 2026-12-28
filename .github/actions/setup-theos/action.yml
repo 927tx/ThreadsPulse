@@ -80,6 +80,7 @@ runs:
       id: ver
       shell: bash
       run: |
-        VERSION=$(grep -oE 'TP_VERSION @"[^"]+"' TPVersion.h | grep -oE '[0-9][0-9.]*')
+        VERSION=$(cut -d '"' -f2 TPVersion.h)
+        [[ "$VERSION" =~ ^[0-9]+([.][0-9]+)*(-[A-Za-z0-9][A-Za-z0-9.-]*)?$ ]] || exit 1
         echo "version=$VERSION" >> "$GITHUB_OUTPUT"
         echo "ThreadsPulse version: $VERSION"

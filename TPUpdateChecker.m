@@ -12,14 +12,10 @@ static NSString *const kTPLastCheckKey = @"tp_update_last_check";
 static NSString *const kTPSkippedKey   = @"tp_update_skipped";
 static const NSTimeInterval kTPCheckInterval = 24 * 60 * 60;
 
-// -1, 0 or 1, comparing dotted numbers ("1.30.1" vs "1.31").
+#import "TPVersionOrder.h"
+
 static NSComparisonResult TPCompareVersions(NSString *a, NSString *b) {
-    NSArray *pa = [a componentsSeparatedByString:@"."], *pb = [b componentsSeparatedByString:@"."];
-    for (NSUInteger i = 0; i < MAX(pa.count, pb.count); i++) {
-        NSInteger x = i < pa.count ? [pa[i] integerValue] : 0, y = i < pb.count ? [pb[i] integerValue] : 0;
-        if (x != y) return x < y ? NSOrderedAscending : NSOrderedDescending;
-    }
-    return NSOrderedSame;
+    return (NSComparisonResult)TPVersionOrder(a.UTF8String, b.UTF8String);
 }
 
 // The release notes hold Chinese first and English after a "---" line: pick the part for the
@@ -128,7 +124,9 @@ static NSString *TPPlainNotes(NSString *body) {
     @try { [a setValue:body forKey:@"attributedMessage"]; } @catch (NSException *e) {}
 
     [a addAction:[UIAlertAction actionWithTitle:TPL(@"Download") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-        NSURL *u = [NSURL URLWithString:url ?: @"https://github.com/mumuisdog/ThreadsPulse/releases/latest"];
+        NSURL *u = url.length ? [NSURL URLWithString:url] : nil;
+        if (![u.scheme.lowercaseString isEqualToString:@"https"] || ![u.host.lowercaseString isEqualToString:@"github.com"])
+            u = [NSURL URLWithString:@"https://github.com/mumuisdog/ThreadsPulse/releases/latest"];
         UIViewController *t = TPTopViewController();
         if (!u || !t) return;
         SFSafariViewController *sf = [[SFSafariViewController alloc] initWithURL:u];

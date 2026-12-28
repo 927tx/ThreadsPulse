@@ -40,7 +40,11 @@ def patch_slice(buf, off, load_path):
     p = off + header_size
     first_data = None
     for _ in range(ncmds):
+        if p + 8 > len(buf):
+            fail("Corrupt Mach-O load command table")
         cmd, cmdsize = struct.unpack_from("<II", buf, p)
+        if cmdsize < 8 or p + cmdsize > len(buf):
+            fail("Invalid Mach-O load command size")
         if cmd in (LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB):
             name_off = struct.unpack_from("<I", buf, p + 8)[0]
             name = bytes(buf[p + name_off:p + cmdsize]).split(b"\0")[0].decode(errors="replace")
@@ -107,7 +111,11 @@ class Image:
             raise UnknownLayout("not an arm64 executable")
         p = 32
         for _ in range(struct.unpack_from("<I", data, 16)[0]):
+            if p + 8 > len(data):
+                raise UnknownLayout("truncated load commands")
             cmd, cmdsize = struct.unpack_from("<II", data, p)
+            if cmdsize < 8 or p + cmdsize > len(data):
+                raise UnknownLayout("invalid load command size")
             if cmd == LC_SEGMENT_64:
                 name = bytes(data[p + 8:p + 24]).rstrip(b"\0")
                 addr, _, off, size = struct.unpack_from("<QQQQ", data, p + 24)
@@ -131,6 +139,8 @@ class Image:
 
     def pointer(self, offset):
         """A pointer stored in the file, or None for one into another library."""
+        if offset is None or offset < 0 or offset + 8 > len(self.data):
+            return None
         value = struct.unpack_from("<Q", self.data, offset)[0]
         if value == 0 or value >> 63:
             return None
@@ -144,13 +154,20 @@ def signed_out_check_address(image):
     """The function that decides whether the step runs."""
     # The step's record: its name, its order, then the numbers of its three functions
     # (should it run, clean up, run), which always follow each other.
-    name = image.address(image.data.find(SIGNED_OUT_STEP) + 1)
+    names = set()
+    pos = image.data.find(SIGNED_OUT_STEP)
+    while pos >= 0:
+        addr = image.address(pos + 1)
+        if addr is not None:
+            names.add(addr)
+        pos = image.data.find(SIGNED_OUT_STEP, pos + 1)
     index = None
     for segment, _, off, size in image.segments:
         if segment in (b"__TEXT", b"__LINKEDIT"):
             continue
-        for p in range(off, off + size - 23, 8):
-            if image.pointer(p) != name:
+        limit = min(off + size, len(image.data)) - 23
+        for p in range(off, limit, 8):
+            if image.pointer(p) not in names:
                 continue
             a, b, c = struct.unpack_from("<III", image.data, p + 12)
             if 0 < a < 5000 and (b, c) == (a + 1, a + 2):
@@ -166,19 +183,21 @@ def signed_out_check_address(image):
     found = set()
     p = image.data.find(LOAD_TABLE_ENTRY, off, off + size)
     while p >= 0:
-        adrp, add = struct.unpack_from("<II", image.data, p - 8)
-        if adrp & 0x9F00001F == 0x90000008 and add & 0xFFC003FF == 0x91000108:   # adrp x8 / add x8, x8
-            pages = ((adrp >> 5 & 0x7FFFF) << 2) | (adrp >> 29 & 3)
-            if pages & 0x100000:
-                pages -= 0x200000
-            table = ((start + p - 8 - off) & ~0xFFF) + (pages << 12) + (add >> 10 & 0xFFF)
-            slots = [image.offset(table + 8 * i) for i in range(index, index + 3)]
-            entries = [image.pointer(s) if s is not None and s % 8 == 0 else None for s in slots]
-            # This step has nothing to clean up, so its second function is a lone ret: it tells the right table.
-            if all(image.in_code(e) for e in entries) \
-                    and struct.unpack_from("<I", image.data, image.offset(entries[1]))[0] == RET:
-                found.add(entries[0])
-        p = image.data.find(LOAD_TABLE_ENTRY, p + 4, off + size)
+        if p >= off + 8 and (p - off) % 4 == 0:
+            adrp, add = struct.unpack_from("<II", image.data, p - 8)
+            if adrp & 0x9F00001F == 0x90000008 and add & 0xFFC003FF == 0x91000108:   # adrp x8 / add x8, x8
+                pages = ((adrp >> 5 & 0x7FFFF) << 2) | (adrp >> 29 & 3)
+                if pages & 0x100000:
+                    pages -= 0x200000
+                table = ((start + p - 8 - off) & ~0xFFF) + (pages << 12) + (add >> 10 & 0xFFF)
+                slots = [image.offset(table + 8 * i) for i in range(index, index + 3)]
+                entries = [image.pointer(s) if s is not None and s % 8 == 0 else None for s in slots]
+                # This step has nothing to clean up, so its second function is a lone ret: it tells the right table.
+                ret_off = image.offset(entries[1]) if all(image.in_code(e) for e in entries) else None
+                if ret_off is not None and ret_off + 4 <= len(image.data) \
+                        and struct.unpack_from("<I", image.data, ret_off)[0] == RET:
+                    found.add(entries[0])
+        p = image.data.find(LOAD_TABLE_ENTRY, p + 1, off + size)
     if len(found) != 1:
         raise UnknownLayout("function table not found")
     return found.pop()

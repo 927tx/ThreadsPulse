@@ -31,6 +31,7 @@ static OSStatus (*orig_SecItemDelete)(CFDictionaryRef);
 
 static NSString *gTPAccessGroup;
 static NSString *gTPFixStatus;
+static pthread_mutex_t gTPStateLock = PTHREAD_MUTEX_INITIALIZER;
 
 static volatile int32_t gTPCalls, gTPRewrites, gTPErrors;
 static OSStatus gTPLastError;
@@ -41,20 +42,34 @@ static void TPRecord(const char *op, CFDictionaryRef query, BOOL rewritten, OSSt
     if (rewritten) __sync_fetch_and_add(&gTPRewrites, 1);
     if (s == errSecSuccess || s == errSecItemNotFound) return;
     __sync_fetch_and_add(&gTPErrors, 1);
-    gTPLastError = s;
     char group[64] = "-";
     CFTypeRef g = query ? CFDictionaryGetValue(query, kSecAttrAccessGroup) : NULL;
     if (g && CFGetTypeID(g) == CFStringGetTypeID()) CFStringGetCString(g, group, sizeof(group), kCFStringEncodingUTF8);
+    pthread_mutex_lock(&gTPStateLock);
+    gTPLastError = s;
     snprintf(gTPLastErrorWhere, sizeof(gTPLastErrorWhere), "%s %s", op, group);
+    pthread_mutex_unlock(&gTPStateLock);
 }
 
 NSString *TPSideloadFixStats(void) {
-    NSMutableString *r = [NSMutableString stringWithFormat:@"calls %d · rewrites %d · errors %d", gTPCalls, gTPRewrites, gTPErrors];
-    if (gTPErrors) [r appendFormat:@" (last %d: %s)", (int)gTPLastError, gTPLastErrorWhere];
+    int32_t calls = __sync_fetch_and_add(&gTPCalls, 0);
+    int32_t rewrites = __sync_fetch_and_add(&gTPRewrites, 0);
+    int32_t errors = __sync_fetch_and_add(&gTPErrors, 0);
+    NSMutableString *r = [NSMutableString stringWithFormat:@"calls %d · rewrites %d · errors %d", calls, rewrites, errors];
+    if (errors) {
+        OSStatus lastErr;
+        char where[96];
+        pthread_mutex_lock(&gTPStateLock);
+        lastErr = gTPLastError;
+        memcpy(where, gTPLastErrorWhere, sizeof(where));
+        where[sizeof(where) - 1] = '\0';
+        pthread_mutex_unlock(&gTPStateLock);
+        [r appendFormat:@" (last %d: %s)", (int)lastErr, where];
+    }
     return r;
 }
 
-static NSString *TPResolveAccessGroup(void);
+static NSString *TPResolveAccessGroup(BOOL *outNative);
 static BOOL gTPNativeSignature;
 
 // com.apple.* groups are left alone. If the usable group can't be resolved yet, the foreign
@@ -65,8 +80,9 @@ static CFDictionaryRef TPFixQuery(CFDictionaryRef query, CFMutableDictionaryRef 
     CFTypeRef group = CFDictionaryGetValue(query, kSecAttrAccessGroup);
     if (!group || CFGetTypeID(group) != CFStringGetTypeID()) return query;
     if (CFStringHasPrefix(group, CFSTR("com.apple."))) return query;
-    NSString *ours = TPResolveAccessGroup();
-    if (!ours && gTPNativeSignature) return query;
+    BOOL nativeSig = NO;
+    NSString *ours = TPResolveAccessGroup(&nativeSig);
+    if (!ours && nativeSig) return query;
     if (ours && CFEqual(group, (__bridge CFStringRef)ours)) return query;
     CFMutableDictionaryRef copy = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, query);
     if (ours) CFDictionarySetValue(copy, kSecAttrAccessGroup, (__bridge CFStringRef)ours);
@@ -133,32 +149,51 @@ static NSString *TPDetectAccessGroup(void) {
 }
 
 // Cached only on success, so a failed attempt (device locked) is retried on the next call.
-static NSString *TPResolveAccessGroup(void) {
-    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-    if (gTPAccessGroup || gTPNativeSignature) return gTPAccessGroup;
-    pthread_mutex_lock(&lock);
-    if (!gTPAccessGroup && !gTPNativeSignature) {
+static NSString *TPResolveAccessGroup(BOOL *outNative) {
+    static pthread_mutex_t detectLock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&gTPStateLock);
+    NSString *cached = gTPAccessGroup;
+    BOOL nativeSig = gTPNativeSignature;
+    pthread_mutex_unlock(&gTPStateLock);
+    if (cached || nativeSig) {
+        if (outNative) *outNative = nativeSig;
+        return cached;
+    }
+    pthread_mutex_lock(&detectLock);
+    pthread_mutex_lock(&gTPStateLock);
+    cached = gTPAccessGroup;
+    nativeSig = gTPNativeSignature;
+    pthread_mutex_unlock(&gTPStateLock);
+    if (!cached && !nativeSig) {
         NSString *group = TPDetectAccessGroup();
         NSString *team = [group componentsSeparatedByString:@"."].firstObject;
         if (group.length && team.length) {
-            if ([team isEqualToString:kTPOriginalTeam]) { gTPNativeSignature = YES; gTPFixStatus = @"original signature, not needed"; }
-            else {
+            pthread_mutex_lock(&gTPStateLock);
+            if ([team isEqualToString:kTPOriginalTeam]) {
+                gTPNativeSignature = YES;
+                gTPFixStatus = @"original signature, not needed";
+                nativeSig = YES;
+            } else {
                 gTPAccessGroup = [group copy];
+                cached = gTPAccessGroup;
                 gTPFixStatus = [NSString stringWithFormat:@"active (%@)%@", team, gTPFixStatus.length && [gTPFixStatus hasSuffix:@"+defaults"] ? @" +defaults" : @""];
             }
+            pthread_mutex_unlock(&gTPStateLock);
         }
     }
-    pthread_mutex_unlock(&lock);
-    return gTPAccessGroup;
+    pthread_mutex_unlock(&detectLock);
+    if (outNative) *outNative = nativeSig;
+    return cached;
 }
 
 typedef struct { const char *name; void *replacement; } TPRebinding;
 static TPRebinding gTPRebindings[8];
 static size_t gTPRebindingCount;
 static char *gTPAppPath;
+static pthread_mutex_t gTPRebindLock = PTHREAD_MUTEX_INITIALIZER;
 
 // Symbol pointers in __DATA_CONST / __AUTH_CONST are read-only and are made writable only for
-// the duration of the write.
+// the duration of the write. Caller must hold gTPRebindLock.
 static void TPRebindSection(const struct section_64 *sect, intptr_t slide, BOOL readOnly,
                             const struct nlist_64 *symtab, const char *strtab, const uint32_t *indirect) {
     uint32_t *indices = (uint32_t *)indirect + sect->reserved1;
@@ -189,7 +224,8 @@ static void TPRebindImage(const struct mach_header *header, intptr_t slide) {
     if (mh->magic != MH_MAGIC_64) return;
 
     static const void *selfBase;
-    if (!selfBase) { Dl_info me; if (dladdr((void *)TPRebindImage, &me)) selfBase = me.dli_fbase; }
+    static dispatch_once_t selfOnce;
+    dispatch_once(&selfOnce, ^{ Dl_info me; if (dladdr((void *)TPRebindImage, &me)) selfBase = me.dli_fbase; });
     if ((const void *)mh == selfBase) return;
     Dl_info info;
     if (!gTPAppPath || !dladdr(mh, &info) || !info.dli_fname ||
@@ -212,6 +248,7 @@ static void TPRebindImage(const struct mach_header *header, intptr_t slide) {
     const char *strtab = (const char *)(base + symtabCmd->stroff);
     const uint32_t *indirect = (const uint32_t *)(base + dysymtabCmd->indirectsymoff);
 
+    pthread_mutex_lock(&gTPRebindLock);
     lc = (const struct load_command *)(mh + 1);
     for (uint32_t i = 0; i < mh->ncmds; i++, lc = (const struct load_command *)((const char *)lc + lc->cmdsize)) {
         if (lc->cmd != LC_SEGMENT_64) continue;
@@ -225,18 +262,23 @@ static void TPRebindImage(const struct mach_header *header, intptr_t slide) {
                 TPRebindSection(sect, slide, readOnly, symtab, strtab, indirect);
         }
     }
+    pthread_mutex_unlock(&gTPRebindLock);
 }
 
 // Points calls to C functions from the app's own images (main executable and Frameworks) at
 // replacements. Can be called more than once; each call rebinds the images already loaded and
 // those loaded later.
 void TPRebindSymbols(const char **names, void **replacements, size_t count) {
+    static BOOL registered;
+    BOOL needRegister = NO;
+    pthread_mutex_lock(&gTPRebindLock);
     if (!gTPAppPath)
         gTPAppPath = strdup([NSString stringWithFormat:@"/%@/", NSBundle.mainBundle.bundlePath.lastPathComponent].fileSystemRepresentation);
     for (size_t i = 0; i < count && gTPRebindingCount < sizeof(gTPRebindings) / sizeof(gTPRebindings[0]); i++)
         gTPRebindings[gTPRebindingCount++] = (TPRebinding){ names[i], replacements[i] };
-    static BOOL registered;
-    if (!registered) { registered = YES; _dyld_register_func_for_add_image(TPRebindImage); return; }
+    if (!registered) { registered = YES; needRegister = YES; }
+    pthread_mutex_unlock(&gTPRebindLock);
+    if (needRegister) { _dyld_register_func_for_add_image(TPRebindImage); return; }
     for (uint32_t i = 0; i < _dyld_image_count(); i++) TPRebindImage(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i));
 }
 
@@ -270,22 +312,35 @@ static id tp_initSuite(id self, SEL _cmd, NSString *suite, NSURL *container) {
     return ((id (*)(id, SEL, NSString *, NSURL *))orig_initSuite)(self, _cmd, suite, container);
 }
 
-NSString *TPSideloadFixStatus(void) { return gTPFixStatus; }
+NSString *TPSideloadFixStatus(void) {
+    pthread_mutex_lock(&gTPStateLock);
+    NSString *s = gTPFixStatus;
+    pthread_mutex_unlock(&gTPStateLock);
+    return s;
+}
 
 void TPSideloadFixInstall(void) {
-    if (![TPPrefs boolForKey:TPKeySideloadFix]) { gTPFixStatus = @"off"; return; }
+    if (![TPPrefs boolForKey:TPKeySideloadFix]) {
+        pthread_mutex_lock(&gTPStateLock);
+        gTPFixStatus = @"off";
+        pthread_mutex_unlock(&gTPStateLock);
+        return;
+    }
 
     orig_SecItemAdd          = dlsym(RTLD_DEFAULT, "SecItemAdd");
     orig_SecItemCopyMatching = dlsym(RTLD_DEFAULT, "SecItemCopyMatching");
     orig_SecItemUpdate       = dlsym(RTLD_DEFAULT, "SecItemUpdate");
     orig_SecItemDelete       = dlsym(RTLD_DEFAULT, "SecItemDelete");
     if (!orig_SecItemAdd || !orig_SecItemCopyMatching || !orig_SecItemUpdate || !orig_SecItemDelete) {
+        pthread_mutex_lock(&gTPStateLock);
         gTPFixStatus = @"Security functions not found";
+        pthread_mutex_unlock(&gTPStateLock);
         return;
     }
 
-    TPResolveAccessGroup();
-    if (gTPNativeSignature) return;
+    BOOL nativeSig = NO;
+    NSString *group = TPResolveAccessGroup(&nativeSig);
+    if (nativeSig) return;
 
     TPRebindSymbols((const char *[]){ "SecItemAdd", "SecItemCopyMatching", "SecItemUpdate", "SecItemDelete" },
                     (void *[]){ (void *)tp_SecItemAdd, (void *)tp_SecItemCopyMatching, (void *)tp_SecItemUpdate, (void *)tp_SecItemDelete }, 4);
@@ -295,7 +350,9 @@ void TPSideloadFixInstall(void) {
     Method d = class_getInstanceMethod([NSUserDefaults class], NSSelectorFromString(@"_initWithSuiteName:container:"));
     if (d && orig_containerURL) orig_initSuite = method_setImplementation(d, (IMP)tp_initSuite);
 
-    NSString *team = [gTPAccessGroup componentsSeparatedByString:@"."].firstObject;
-    gTPFixStatus = [NSString stringWithFormat:@"active (%@) +defaults", team ?: @"group pending"];
-    if (!orig_initSuite) gTPFixStatus = [gTPFixStatus stringByReplacingOccurrencesOfString:@" +defaults" withString:@""];
+    NSString *team = [group componentsSeparatedByString:@"."].firstObject;
+    NSString *status = [NSString stringWithFormat:@"active (%@)%@", team ?: @"group pending", orig_initSuite ? @" +defaults" : @""];
+    pthread_mutex_lock(&gTPStateLock);
+    gTPFixStatus = status;
+    pthread_mutex_unlock(&gTPStateLock);
 }

@@ -38,6 +38,10 @@
 }
 
 + (NSURL *)cleanURL:(NSURL *)url {
+    return [self cleanURL:url remaining:5];
+}
+
++ (NSURL *)cleanURL:(NSURL *)url remaining:(NSUInteger)remaining {
     if (![TPPrefs boolForKey:TPKeyStripTracking]) return url;
     if (![url isKindOfClass:[NSURL class]]) return url;
 
@@ -51,7 +55,21 @@
         for (NSURLQueryItem *item in c.queryItems) {
             if ([item.name isEqualToString:@"u"] && item.value.length) {
                 NSURL *inner = [NSURL URLWithString:item.value];
-                if (inner) return [self cleanURL:inner];
+                if (!inner) {
+                    static NSCharacterSet *urlAllowed;
+                    static dispatch_once_t once;
+                    dispatch_once(&once, ^{
+                        NSMutableCharacterSet *cs = [NSCharacterSet.URLFragmentAllowedCharacterSet mutableCopy];
+                        [cs addCharactersInString:@"#%"];
+                        urlAllowed = [cs copy];
+                    });
+                    NSString *enc = [item.value stringByAddingPercentEncodingWithAllowedCharacters:urlAllowed];
+                    if (enc.length) inner = [NSURL URLWithString:enc];
+                }
+                NSString *target = inner.scheme.lowercaseString;
+                if (!remaining || !inner.host.length ||
+                    !([target isEqualToString:@"https"] || [target isEqualToString:@"http"])) return url;
+                return [self cleanURL:inner remaining:remaining - 1];
             }
         }
         return url;
@@ -75,7 +93,7 @@
 + (NSString *)cleanString:(NSString *)string {
     if (![TPPrefs boolForKey:TPKeyStripTracking]) return string;
     if (![string isKindOfClass:[NSString class]] || string.length < 8) return string;
-    if ([string rangeOfString:@"http"].location == NSNotFound) return string;
+    if ([string rangeOfString:@"http" options:NSCaseInsensitiveSearch].location == NSNotFound) return string;
 
     static NSDataDetector *det;
     static dispatch_once_t once;

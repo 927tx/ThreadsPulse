@@ -19,9 +19,13 @@ extern void (^TPDownloadOpenPost)(NSString *code, NSString *author);
 
 + (void)setRecord:(NSString *)rid status:(NSInteger)status;   // 0 queued, 1 downloading, 2 finished, 4 cancelled
 + (void)setRecord:(NSString *)rid item:(NSInteger)index saved:(BOOL)saved;
-// A file about to be saved to Photos: makes the thumbnail and, with Keep Copies on, keeps a copy.
-+ (void)keepFile:(NSURL *)file record:(NSString *)rid item:(NSInteger)index;
-+ (void)keepData:(NSData *)data extension:(NSString *)ext record:(NSString *)rid item:(NSInteger)index;
+// On the main queue, submit a history snapshot now. Completion runs on the main
+// queue after the write (including a bounded retry if necessary).
++ (void)flushHistoryWithCompletion:(dispatch_block_t)completion;
+// Register work before returning. Leave the job's group only after its thumbnail
+// and optional copy have been recorded on the main queue, or staging failed.
++ (void)keepFile:(NSURL *)file record:(NSString *)rid item:(NSInteger)index pending:(dispatch_group_t)pending;
++ (void)keepData:(NSData *)data extension:(NSString *)ext record:(NSString *)rid item:(NSInteger)index pending:(dispatch_group_t)pending;
 + (void)removeRecord:(NSString *)rid;
 
 + (NSArray<NSDictionary *> *)records;              // newest first
@@ -33,6 +37,8 @@ extern void (^TPDownloadOpenPost)(NSString *code, NSString *author);
 + (NSInteger)failedRecordCount;                   // downloads with at least one failed item
 + (NSArray<NSDictionary *> *)libraryFiles;         // @{ path, record, item, video, date }
 + (unsigned long long)libraryBytes;
+// For both the cache size and cleanup. Excludes files still being processed.
++ (NSArray<NSString *> *)stagingLeftoversBefore:(NSDate *)cutoff;
 + (void)deleteLibraryFile:(NSString *)path;
 + (void)deleteAllLibraryFiles;
 + (void)clearHistory;

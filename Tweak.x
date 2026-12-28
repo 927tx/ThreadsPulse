@@ -230,7 +230,9 @@ static void TPExpandShareLinks(NSString *text, NSInteger changeCount) {
         [session finishTasksAndInvalidate];
         NSURL *clean = post ? [TPURLCleaner cleanURL:post] : nil;
         NSString *host = clean.host.lowercaseString;
-        if (!clean || !([host hasSuffix:@"threads.com"] || [host hasSuffix:@"threads.net"]) || ![clean.path containsString:@"/post/"]) return;
+        BOOL isThreadsHost = [host isEqualToString:@"threads.com"] || [host hasSuffix:@".threads.com"]
+                          || [host isEqualToString:@"threads.net"] || [host hasSuffix:@".threads.net"];
+        if (!clean || !isThreadsHost || ![clean.path containsString:@"/post/"]) return;
         dispatch_async(dispatch_get_main_queue(), ^{
             UIPasteboard *pb = UIPasteboard.generalPasteboard;
             if (pb.changeCount != changeCount) return;   // something else was copied meanwhile
@@ -271,14 +273,18 @@ static void TPWatchPasteboard(void) {
     NSURL *c = [TPURLCleaner cleanURL:url];
     if (![c isEqual:url]) TPDebug(TPL(@"Cleaned tracking from copied link"));
     %orig(c);
-    gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
-    if (self == UIPasteboard.generalPasteboard) TPExpandShareLinks(c.absoluteString, gTPOwnPasteboardChange);
+    if (self == UIPasteboard.generalPasteboard) {
+        gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
+        TPExpandShareLinks(c.absoluteString, gTPOwnPasteboardChange);
+    }
 }
 - (void)setString:(NSString *)string {
     NSString *c = [TPURLCleaner cleanString:string];
     %orig(c);
-    gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
-    if (self == UIPasteboard.generalPasteboard) TPExpandShareLinks(c, gTPOwnPasteboardChange);
+    if (self == UIPasteboard.generalPasteboard) {
+        gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
+        TPExpandShareLinks(c, gTPOwnPasteboardChange);
+    }
 }
 - (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items {
     NSMutableArray *out = [NSMutableArray array];
@@ -292,8 +298,10 @@ static void TPWatchPasteboard(void) {
         [out addObject:nd];
     }
     %orig(out);
-    gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
-    if (self == UIPasteboard.generalPasteboard) TPExpandShareLinks(TPFirstText(out), gTPOwnPasteboardChange);
+    if (self == UIPasteboard.generalPasteboard) {
+        gTPOwnPasteboardChange = [(UIPasteboard *)self changeCount];
+        TPExpandShareLinks(TPFirstText(out), gTPOwnPasteboardChange);
+    }
 }
 %end
 
@@ -1091,21 +1099,43 @@ static NSInteger TPImageCount(NSArray<NSDictionary *> *items) {
 
 static void TPUpgradeFromPage(NSURL *page, BOOL avatars, NSString *label, NSString *hudTitle,
                               NSArray<NSDictionary *> *items, void (^done)(NSArray<NSDictionary *> *)) {
+    NSLock *lock = [NSLock new];
     __block BOOL finished = NO;
     __block NSURLSessionTask *task = nil;
     TPCapsule *hud = [TPCapsule showWithTitle:hudTitle cancel:^{
+        NSURLSessionTask *toCancel = nil;
+        [lock lock];
         finished = YES;
-        [task cancel];
+        toCancel = task;
+        task = nil;
+        [lock unlock];
+        [toCancel cancel];
     }];
     [hud setProgress:-1 subtitle:@""];
-    TPReadOriginals(page, avatars, ^BOOL { return finished; }, ^(NSURLSessionTask *t) { task = t; },
-                    ^(NSDictionary<NSString *, NSURL *> *originals, NSString *log) {
+    TPReadOriginals(page, avatars, ^BOOL {
+        [lock lock];
+        BOOL stop = finished;
+        [lock unlock];
+        return stop;
+    }, ^(NSURLSessionTask *t) {
+        BOOL stop = NO;
+        [lock lock];
+        stop = finished;
+        if (!stop) task = t;
+        [lock unlock];
+        if (stop) [t cancel];
+    }, ^(NSDictionary<NSString *, NSURL *> *originals, NSString *log) {
         NSInteger matched = 0;
         NSArray<NSDictionary *> *out = TPItemsWithOriginals(items, originals, !avatars, &matched);
-        [TPDownloader appendPendingReport:[log stringByAppendingFormat:@"[original] %@ · matched %ld/%ld\n", label, (long)matched, (long)TPImageCount(items)]];
+        NSString *report = [log stringByAppendingFormat:@"[original] %@ · matched %ld/%ld\n", label, (long)matched, (long)TPImageCount(items)];
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (finished) return;
+            [lock lock];
+            BOOL already = finished;
             finished = YES;
+            task = nil;
+            [lock unlock];
+            if (already) return;
+            [TPDownloader appendPendingReport:report];
             [hud dismiss];
             done(out);
         });
@@ -1385,12 +1415,14 @@ static NSDictionary *TPPostContextForCell(UIView *cellRoot) {
             for (UICollectionViewCell *c in feed.visibleCells) {
                 NSIndexPath *cip = [feed indexPathForCell:c];
                 if (!cip || cip.section != ip.section) continue;
-                for (NSString *ivarName in @[@"parentMediaFragment", @"cellMediaFragment", @"mediaFragment"]) {
-                    id m = [TPDownloader ivarValue:c name:ivarName];
-                    author = TPAuthorFromMedia([TPDownloader safeValue:m key:@"carouselParent"]) ?: TPAuthorFromMedia(m);
-                    if (author) break;
+                if (!author) {
+                    for (NSString *ivarName in @[@"parentMediaFragment", @"cellMediaFragment", @"mediaFragment"]) {
+                        id m = [TPDownloader ivarValue:c name:ivarName];
+                        author = TPAuthorFromMedia([TPDownloader safeValue:m key:@"carouselParent"]) ?: TPAuthorFromMedia(m);
+                        if (author) break;
+                    }
                 }
-                if (author) break;
+                if (author && code.length) break;
                 NSMutableArray<UIView *> *hdrs = [NSMutableArray array];
                 TPCollectHeaders(c, hdrs, 0);
                 for (UIView *h in hdrs) {
@@ -1399,10 +1431,13 @@ static NSDictionary *TPPostContextForCell(UIView *cellRoot) {
                         code = hi[@"code"] ?: ([hi[@"mediaId"] length] ? TPShortcodeFromPK(hi[@"mediaId"]) : nil);
                         if (code.length) ctx[@"code"] = code;
                     }
-                    NSString *ha = hi[@"author"];
-                    if (ha.length) { author = ha; break; }
+                    if (!author) {
+                        NSString *ha = hi[@"author"];
+                        if (ha.length) author = ha;
+                    }
+                    if (author && code.length) break;
                 }
-                if (author) break;
+                if (author && code.length) break;
             }
         }
     }
@@ -2210,7 +2245,8 @@ static void TPEnsureLightboxButton(UIView *host) {
     if (container.subviews.lastObject != b) [container bringSubviewToFront:b];
 
     f.root = root;
-    if (f.followClose != isVideo) { f.followClose = isVideo; f.source = nil; }
+    BOOL followClose = isVideo || !more;
+    if (f.followClose != followClose) { f.followClose = followClose; f.source = nil; }
     f.source = more ?: close;
     [f start];
 }
@@ -2411,8 +2447,8 @@ static void TPVideoTapped(UITouch *t) {
     while (cell && ![cell isKindOfClass:cellCls]) cell = cell.superview;
     UIView *host = TPVideoHost(t.view), *icon = TPSoundIcon(host);
     BOOL onIcon = cell && icon && [t.view isDescendantOfView:icon];
-    // A post can hold several videos: the icon's own one.
-    UIView *video = cell ? TPFindView(onIcon ? host : cell, vcls, 30) : nil;
+    // A post can hold several videos: prefer the tapped video's own BCNVideoView host.
+    UIView *video = cell ? TPFindView(host ?: cell, vcls, 30) : nil;
     if (!video || ![TPPlayButtonVideos() containsObject:video]) return;
     if (onIcon) {
         __weak UIView *weakVideo = video;
@@ -2872,7 +2908,11 @@ static NSString *TPShortRelativeTime(NSDate *date) {
 %hook NSDateFormatter
 - (void)setLocalizedDateFormatFromTemplate:(NSString *)format {
     %orig;
-    if ([format isEqualToString:@"M/d/yy"]) objc_setAssociatedObject(self, kTPOldPostDateKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kTPOldPostDateKey, [format isEqualToString:@"M/d/yy"] ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (void)setDateFormat:(NSString *)format {
+    %orig;
+    objc_setAssociatedObject(self, kTPOldPostDateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 - (NSString *)stringFromDate:(NSDate *)date {
     NSString *orig = %orig;
@@ -3330,11 +3370,16 @@ static void TPTintEntryButton(UIButton *b) {
     b.accessibilityIdentifier = kTPEntryID;
     b.accessibilityLabel = @"ThreadsPulse";
     [b sizeToFit];
-    __weak UIButton *wb = b;
-    [[NSNotificationCenter defaultCenter] addObserverForName:TPThemeDidChangeNotification object:nil
-                                                       queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-        if (wb) TPTintEntryButton(wb);
-    }];
+    static NSHashTable<UIButton *> *entryButtons;
+    static dispatch_once_t themeObsOnce;
+    dispatch_once(&themeObsOnce, ^{
+        entryButtons = [NSHashTable weakObjectsHashTable];
+        [[NSNotificationCenter defaultCenter] addObserverForName:TPThemeDidChangeNotification object:nil
+                                                           queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+            for (UIButton *btn in entryButtons.allObjects) TPTintEntryButton(btn);
+        }];
+    });
+    [entryButtons addObject:b];
     [items addObject:[[UIBarButtonItem alloc] initWithCustomView:b]];
     vc.navigationItem.rightBarButtonItems = items;
 }
@@ -3613,18 +3658,19 @@ static double TPKeepFeedLimitSeconds(void) {
     }
 }
 
+static CFAbsoluteTime gTPKeepFeedDecidedAt = 0;
+
 static BOOL TPShouldKeepFeed(void) {
-    static CFAbsoluteTime decidedAt = 0;
     static BOOL decided = NO;
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-    if (now - decidedAt < 10.0) return decided;
+    if (now - gTPKeepFeedDecidedAt < 10.0) return decided;
 
     BOOL keep = NO;
     if ([TPPrefs boolForKey:TPKeyKeepFeed] && gTPBackgroundedAt > 0) {
         double limit = TPKeepFeedLimitSeconds();
         keep = (limit == 0 || now - gTPBackgroundedAt < limit);
     }
-    decidedAt = now;
+    gTPKeepFeedDecidedAt = now;
     decided = keep;
     if (keep) TPDebug(TPL(@"Feed position kept"));
     return keep;
@@ -3904,6 +3950,7 @@ static void TPDismissIfPresented(UIViewController *me) {
             || TPTreeContainsClass(vc, gTPPrefollowClass, 0) || TPTreeContainsClass(vc, gTPPrefollowListClass, 0)
             || TPTreeContainsClass(vc, gTPFollowListPrefollowClass, 0)))) && !TPInLoginSteps(self)) {
         TPDebug(TPL(@"Follow suggestions hidden"));
+        if (completion) completion();
         return;
     }
     %orig;
@@ -4703,7 +4750,7 @@ static const void *kTPMarkReadTag = &kTPMarkReadTag;
 static NSMutableDictionary<NSString *, NSDictionary *> *gTPLastReadArgs;
 static __weak id gTPGQLService;
 static int gTPMarkReadVia;
-static BOOL gTPForceSeen;
+static __thread BOOL gTPForceSeen;
 
 static id TPTagMarkRead(id b) {
     if (b) objc_setAssociatedObject(b, kTPMarkReadTag, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -4733,10 +4780,15 @@ static void TPRecordWatermark(NSString *k, id ms) {
 
 static void TPSendSeenNow(NSString *k) {
     NSDictionary *args;
-    @synchronized ([TPPrefs class]) { args = gTPLastReadArgs[k]; }
-    id service = gTPGQLService;
+    id service;
+    int via;
+    @synchronized ([TPPrefs class]) {
+        args = gTPLastReadArgs[k];
+        service = gTPGQLService;
+        via = gTPMarkReadVia;
+    }
     if (!args) { TPDebugNow(@"Seen: no read to resend for this chat yet"); return; }
-    if (!service || !gTPMarkReadVia) { TPDebugNow(@"Seen: GraphQL service not found"); return; }
+    if (!service || !via) { TPDebugNow(@"Seen: GraphQL service not found"); return; }
     long long nowMs = (long long)([[NSDate date] timeIntervalSince1970] * 1000);
     long long otidVal = (nowMs << 22) | arc4random_uniform(1 << 22);
     BOOL otidStr = [args[@"otidStr"] boolValue], msStr = [args[@"msStr"] boolValue];
@@ -4761,7 +4813,7 @@ static void TPSendSeenNow(NSString *k) {
     };
     dispatch_queue_t q = dispatch_get_main_queue();
     @try {
-        switch (gTPMarkReadVia) {
+        switch (via) {
             case 1: ((id (*)(id, SEL, id, id, id, id))objc_msgSend)(b, @selector(handleWithService:updateCallback:failureCallback:callbackQueue:), service, update, failure, q); break;
             case 2: ((id (*)(id, SEL, id, id, id, id))objc_msgSend)(b, @selector(handleFiniteWithService:updateCallback:failureCallback:callbackQueue:), service, update, failure, q); break;
             case 3: ((id (*)(id, SEL, id, id, id, id, id))objc_msgSend)(service, @selector(initiateRequest:initialData:updateCallback:failureCallback:callbackQueue:), [b request], nil, update, failure, q); break;
@@ -4787,12 +4839,21 @@ static void TPSendSeenNow(NSString *k) {
         if (ms && [ms longLongValue] > 0) d[@"ms"] = ms;
         gTPLastReadArgs[argKey] = d;
     }
-    if (TPChatShowsSeen(TPThreadKey(fbid))) { TPRecordWatermark(argKey, ms); return TPTagMarkRead(%orig); }
-    if (gTPOpenChatShowsSeen && gTPOpenChatKey.length) {
-        NSString *k = TPThreadKey(fbid), *otidKey = TPThreadKey(otid);
-        if (!k.length || [k isEqualToString:gTPOpenChatKey] || [gTPOpenChatKey containsString:k] || [k containsString:gTPOpenChatKey]
-            || [otidKey isEqualToString:gTPOpenChatKey]) { TPRecordWatermark(argKey, ms); return TPTagMarkRead(%orig); }
-        TPDebug([NSString stringWithFormat:@"Seen: %@ ≠ %@", k, gTPOpenChatKey]);
+    if (TPChatShowsSeen(argKey)) { TPRecordWatermark(argKey, ms); return TPTagMarkRead(%orig); }
+    NSString *openKey;
+    BOOL openShows;
+    @synchronized ([TPPrefs class]) {
+        openKey = gTPOpenChatKey;
+        openShows = gTPOpenChatShowsSeen;
+    }
+    if (openShows && openKey.length) {
+        NSString *k = argKey, *otidKey = TPThreadKey(otid);
+        if ((k.length && ([k isEqualToString:openKey] || [openKey containsString:k] || [k containsString:openKey]))
+            || (otidKey.length && [otidKey isEqualToString:openKey])) {
+            TPRecordWatermark(argKey, ms);
+            return TPTagMarkRead(%orig);
+        }
+        TPDebug([NSString stringWithFormat:@"Seen: %@ ≠ %@", k, openKey]);
     }
     long long wm;
     @synchronized ([TPPrefs class]) { wm = [gTPSeenWatermark[argKey] longLongValue]; }
@@ -4800,7 +4861,7 @@ static void TPSendSeenNow(NSString *k) {
     static NSMutableDictionary<NSString *, NSNumber *> *lastToast;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ lastToast = [NSMutableDictionary dictionary]; });
-    NSString *k = TPThreadKey(fbid) ?: @"";
+    NSString *k = argKey ?: @"";
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     @synchronized ([TPPrefs class]) {
         if (now - [lastToast[k] doubleValue] > 60) { lastToast[k] = @(now); TPDebug(TPL(@"Seen status blocked")); }
@@ -4811,11 +4872,11 @@ static void TPSendSeenNow(NSString *k) {
 
 %hook PNGraphQLQueryBuilder
 - (id)handleWithService:(id)service updateCallback:(id)u failureCallback:(id)f callbackQueue:(id)q {
-    if (objc_getAssociatedObject(self, kTPMarkReadTag)) { gTPGQLService = service; gTPMarkReadVia = 1; }
+    if (objc_getAssociatedObject(self, kTPMarkReadTag)) @synchronized ([TPPrefs class]) { gTPGQLService = service; gTPMarkReadVia = 1; }
     return %orig;
 }
 - (id)handleFiniteWithService:(id)service updateCallback:(id)u failureCallback:(id)f callbackQueue:(id)q {
-    if (objc_getAssociatedObject(self, kTPMarkReadTag)) { gTPGQLService = service; gTPMarkReadVia = 2; }
+    if (objc_getAssociatedObject(self, kTPMarkReadTag)) @synchronized ([TPPrefs class]) { gTPGQLService = service; gTPMarkReadVia = 2; }
     return %orig;
 }
 - (id)request {
@@ -4827,11 +4888,15 @@ static void TPSendSeenNow(NSString *k) {
 
 %hook PNPandoGraphQLService
 - (id)initiateRequest:(id)req initialData:(id)d updateCallback:(id)u failureCallback:(id)f callbackQueue:(id)q {
-    if (req && objc_getAssociatedObject(req, kTPMarkReadTag) && gTPMarkReadVia < 1) { gTPGQLService = self; gTPMarkReadVia = 3; }
+    if (req && objc_getAssociatedObject(req, kTPMarkReadTag)) @synchronized ([TPPrefs class]) {
+        if (gTPMarkReadVia == 0 || gTPMarkReadVia >= 3 || !gTPGQLService) { gTPGQLService = self; gTPMarkReadVia = 3; }
+    }
     return %orig;
 }
 - (id)initiateFiniteRequest:(id)req initialData:(id)d updateCallback:(id)u failureCallback:(id)f callbackQueue:(id)q {
-    if (req && objc_getAssociatedObject(req, kTPMarkReadTag) && gTPMarkReadVia < 1) { gTPGQLService = self; gTPMarkReadVia = 4; }
+    if (req && objc_getAssociatedObject(req, kTPMarkReadTag)) @synchronized ([TPPrefs class]) {
+        if (gTPMarkReadVia == 0 || gTPMarkReadVia >= 3 || !gTPGQLService) { gTPGQLService = self; gTPMarkReadVia = 4; }
+    }
     return %orig;
 }
 %end
@@ -4882,6 +4947,7 @@ static void TPSendSeenNow(NSString *k) {
 %end
 
 static const void *kTPSeenButtonKey = &kTPSeenButtonKey;
+static const void *kTPNavChatKey = &kTPNavChatKey;
 
 static void TPSetSeenButtonState(UIButton *b, BOOL showsSeen) {
     [b setImage:[UIImage systemImageNamed:showsSeen ? @"eye" : @"eye.slash"
@@ -4898,9 +4964,7 @@ static UIViewController *TPChatViewControllerOf(UIView *v) {
 }
 
 static NSString *TPChatKeyOf(UIViewController *chat) {
-    uint8_t *slot = chat ? TPIvarAddress(chat, "threadId") : NULL;
-    uintptr_t p = 0; if (slot) memcpy(&p, slot, 8);
-    id thread = p ? (__bridge id)(void *)p : nil;
+    id thread = chat ? [TPDownloader ivarValue:chat name:@"threadId"] : nil;
     return thread ? TPThreadKey(thread) : nil;
 }
 
@@ -4918,7 +4982,7 @@ static UIButton *TPMakeSeenButton(void) {
         if (!key.length) { [TPHUD toast:TPL(@"Couldn't find this chat")]; return; }
         BOOL show = !TPChatShowsSeen(key);
         TPSetChatShowsSeen(key, show);
-        gTPOpenChatKey = key; gTPOpenChatShowsSeen = show;
+        @synchronized ([TPPrefs class]) { gTPOpenChatKey = key; gTPOpenChatShowsSeen = show; }
         [TPUI hapticLight];
         TPSetSeenButtonState(wb, show);
         [TPHUD toast:TPL(show ? @"This chat shows Seen" : @"This chat hides Seen")];
@@ -4933,9 +4997,7 @@ static UIButton *TPMakeSeenButton(void) {
     UIView *me = (UIView *)self;
     UIButton *btn = objc_getAssociatedObject(me, kTPSeenButtonKey);
     if (![TPPrefs boolForKey:TPKeyNoSeen]) { btn.hidden = YES; return; }
-    uint8_t *slot = TPIvarAddress(me, "$__lazy_storage_$_moreButton");
-    uintptr_t p = 0; if (slot) memcpy(&p, slot, 8);
-    UIView *more = p ? (__bridge UIView *)(void *)p : nil;
+    UIView *more = [TPDownloader ivarValue:me name:@"$__lazy_storage_$_moreButton"];
     if (![more isKindOfClass:[UIView class]] || !more.superview || more.hidden) { btn.hidden = YES; return; }
     if (!btn) {
         btn = TPMakeSeenButton();
@@ -4946,13 +5008,22 @@ static UIButton *TPMakeSeenButton(void) {
     btn.frame = CGRectMake(CGRectGetMinX(m) - 8 - 36, CGRectGetMidY(m) - 18, 36, 36);
     NSString *key = TPChatKeyOf(TPChatViewControllerOf(me));
     BOOL shows = TPChatShowsSeen(key);
-    if (key.length && me.window) { gTPOpenChatKey = key; gTPOpenChatShowsSeen = shows; }
+    if (key.length && me.window) {
+        objc_setAssociatedObject(me, kTPNavChatKey, key, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        @synchronized ([TPPrefs class]) { gTPOpenChatKey = key; gTPOpenChatShowsSeen = shows; }
+    }
     TPSetSeenButtonState(btn, shows);
     btn.hidden = NO;
 }
 - (void)didMoveToWindow {
     %orig;
-    if (!((UIView *)self).window) gTPOpenChatShowsSeen = NO;
+    UIView *me = (UIView *)self;
+    if (!me.window) {
+        NSString *myKey = objc_getAssociatedObject(me, kTPNavChatKey);
+        @synchronized ([TPPrefs class]) {
+            if (!myKey.length || [gTPOpenChatKey isEqualToString:myKey]) gTPOpenChatShowsSeen = NO;
+        }
+    }
 }
 %end
 %end
@@ -6795,6 +6866,11 @@ static void TPDownloadWholeThread(TPThreadDLHandler *h);
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [TPCapsule setHostedTag:_tag hosted:NO];
+    UIView *btn = _button;
+    if (btn) {
+        if (NSThread.isMainThread) [btn removeFromSuperview];
+        else dispatch_async(dispatch_get_main_queue(), ^{ [btn removeFromSuperview]; });
+    }
 }
 
 - (void)syncSheet {
@@ -7323,8 +7399,9 @@ static void TPShowPostTextActions(UIView *cell, NSString *author, UIView *anchor
             tf.clearButtonMode = UITextFieldViewModeWhileEditing;
         }];
         [al addAction:[UIAlertAction actionWithTitle:TPL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+        __weak UIAlertController *weakAl = al;
         [al addAction:[UIAlertAction actionWithTitle:TPL(@"Add") style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *act) {
-            TPAddMutedRules(al.textFields.firstObject.text, TPL(@"Muted keywords saved"));
+            TPAddMutedRules(weakAl.textFields.firstObject.text, TPL(@"Muted keywords saved"));
         }]];
         [top presentViewController:al animated:YES completion:nil];
     }]];
@@ -7371,14 +7448,20 @@ static UIView *TPHeaderMoreButton(UIView *header) {
             [stack addObject:sv];
         }
     }
+    BOOL rtl = header.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     UIView *best = nil;
-    CGFloat bestX = -CGFLOAT_MAX;
+    CGFloat bestX = rtl ? CGFLOAT_MAX : -CGFLOAT_MAX;
     for (UIView *b in found) {
         CGRect f = [b convertRect:b.bounds toView:header];
         if (f.size.width < 10 || f.size.width > 60 || f.size.height > 60) continue;
-        // Only the far right of the header: the "⋯" sits there, the name and badges don't.
-        if (CGRectGetMaxX(f) < header.bounds.size.width * 0.75) continue;
-        if (CGRectGetMaxX(f) > bestX) { bestX = CGRectGetMaxX(f); best = b; }
+        // Only the trailing edge of the header: the "⋯" sits there, the name and badges don't.
+        if (rtl) {
+            if (CGRectGetMinX(f) > header.bounds.size.width * 0.25) continue;
+            if (CGRectGetMinX(f) < bestX) { bestX = CGRectGetMinX(f); best = b; }
+        } else {
+            if (CGRectGetMaxX(f) < header.bounds.size.width * 0.75) continue;
+            if (CGRectGetMaxX(f) > bestX) { bestX = CGRectGetMaxX(f); best = b; }
+        }
     }
     return best;
 }
@@ -7510,6 +7593,7 @@ static UIView *TPHeaderMoreButton(UIView *header) {
                                                           object:nil queue:NSOperationQueue.mainQueue
                                                       usingBlock:^(NSNotification *n) {
             gTPBackgroundedAt = CFAbsoluteTimeGetCurrent();
+            gTPKeepFeedDecidedAt = 0;
             gTPWentBackground = YES;
             [[TPPrefs defaults] setObject:TPSideloadFixStats() forKey:@"tp_sf_last_stats"];
             [[TPPrefs defaults] setInteger:gTPAnalyticsDropped forKey:@"tp_analytics_last_dropped"];

@@ -126,7 +126,7 @@ static void TPAppendOnScreen(NSMutableString *s);
 }
 - (void)prefsChanged:(NSNotification *)n {
     NSString *k = n.userInfo[@"key"];
-    if ([k hasPrefix:@"tp_author"] || [k isEqualToString:TPKeyTheme]) { gBadgeGen++; [self.host setNeedsLayout]; }
+    if ([k hasPrefix:@"tp_author"] || [k isEqualToString:TPKeyTheme] || [k isEqualToString:TPKeyLanguage]) { gBadgeGen++; [self.host setNeedsLayout]; }
 }
 @end
 
@@ -346,7 +346,7 @@ static void TPStore(NSString *pk, NSString *location, NSString *joined, NSString
 
 + (BOOL)enabled {
     if (![TPPrefs boolForKey:TPKeyAuthorInfo]) return NO;
-    return [TPPrefs boolForKey:TPKeyAuthorLocation] || [TPPrefs boolForKey:TPKeyAuthorJoined] || [TPPrefs boolForKey:TPKeyAuthorNewBadge];
+    return [TPPrefs boolForKey:TPKeyAuthorLocation] || [TPPrefs boolForKey:TPKeyAuthorJoined] || [TPPrefs boolForKey:TPKeyAuthorNewBadge] || [TPPrefs boolForKey:TPKeyAuthorDefaultName];
 }
 
 + (NSDictionary *)infoForPk:(NSString *)pk {
@@ -409,12 +409,15 @@ static BOOL TPIsStale(NSString *pk) {
     if (![entries isKindOfClass:[NSDictionary class]]) return 0;
     TPLoadCache();
     NSTimeInterval now = NSDate.date.timeIntervalSince1970;
+    NSArray<NSString *> *allowed = @[@"location", @"joined", @"number", @"u", @"n", @"x", @"v", @"hidden", @"empty"];
     __block NSInteger n = 0;
     [entries enumerateKeysAndObjectsUsingBlock:^(id pk, id e, BOOL *stop) {
         if (![pk isKindOfClass:[NSString class]] || !TPEntryValid(e)) return;
         if ([e[@"v"] integerValue] < 3 || TPEntryFailed(e) || !TPEntryUsable(e, now)) return;
         if ([gCache[pk][@"x"] doubleValue] >= [e[@"x"] doubleValue]) return;
-        gCache[pk] = e;
+        NSMutableDictionary *clean = [NSMutableDictionary dictionaryWithCapacity:allowed.count];
+        for (NSString *k in allowed) if (e[k]) clean[k] = e[k];
+        gCache[pk] = clean;
         n++;
     }];
     if (n) {
@@ -453,13 +456,19 @@ static BOOL TPIsStale(NSString *pk) {
 + (NSUInteger)sessionRequestCount { return gSessionCount; }
 
 + (void)noteUserSession:(id)session {
-    if (session) gUserSession = session;
+    if (!session) return;
+    if (NSThread.isMainThread) { gUserSession = session; return; }
+    dispatch_async(dispatch_get_main_queue(), ^{ gUserSession = session; });
 }
 + (void)noteService:(id)obj kind:(NSString *)kind {
-    if (!obj) return;
-    if ([kind isEqualToString:@"pando"]) gPandoService = obj;
-    else if ([kind isEqualToString:@"consistency"]) gPandoConsistency = obj;
-    else if ([kind isEqualToString:@"analytics"]) gAnalytics = obj;
+    if (!obj || !kind.length) return;
+    void (^apply)(void) = ^{
+        if ([kind isEqualToString:@"pando"]) gPandoService = obj;
+        else if ([kind isEqualToString:@"consistency"]) gPandoConsistency = obj;
+        else if ([kind isEqualToString:@"analytics"]) gAnalytics = obj;
+    };
+    if (NSThread.isMainThread) apply();
+    else dispatch_async(dispatch_get_main_queue(), apply);
 }
 
 // Builds an object set holding the logged-in session, so reading can start without the user
@@ -500,12 +509,13 @@ static id TPBuildObjectSet(NSInteger subtype) {
 }
 
 + (void)noteObjectSet:(id)objectSet source:(NSString *)source {
-    if (!objectSet || gSelfCall || [gBadObjectSets containsObject:objectSet]) return;
-    if (objectSet != gObjectSet) [self log:[NSString stringWithFormat:@"objectSet captured from %@ (%@)", source, NSStringFromClass([objectSet class])]];
-    BOOL first = gObjectSet == nil;
-    gObjectSet = objectSet;
-    gObjectSetSource = source;
+    if (!objectSet || (NSThread.isMainThread && gSelfCall)) return;
     dispatch_async(dispatch_get_main_queue(), ^{
+        if ([gBadObjectSets containsObject:objectSet]) return;
+        if (objectSet != gObjectSet) [self log:[NSString stringWithFormat:@"objectSet captured from %@ (%@)", source, NSStringFromClass([objectSet class])]];
+        BOOL first = gObjectSet == nil;
+        gObjectSet = objectSet;
+        gObjectSetSource = source;
         // Authors seen before reading could start were dropped from the queue once they left the
         // screen; pick up the ones on screen now, or they'd wait until their header lays out again.
         if (first) TPRequeueVisible();
@@ -622,10 +632,19 @@ static NSInteger TPJoinMonthIndex(NSString *joined) {
 // image; checking all three with dladdr only ever reads memory inside loaded images.
 static BOOL TPIsImageClass(uintptr_t isa) {
     for (int depth = 0; depth < 3; depth++) {
-        if (isa < 0x100000000ULL) return NO;
+        if (isa < 0x100000000ULL || (isa & 7)) return NO;
         Dl_info info;
         if (!dladdr((const void *)isa, &info) || !info.dli_fname) return NO;
-        isa = *(const uintptr_t *)isa & 0x0000000ffffffff8ULL;
+        if (depth == 2) return YES;
+        uintptr_t raw = *(const uintptr_t *)isa;
+        uintptr_t m1 = raw & 0x0000000ffffffff8ULL;
+        uintptr_t m2 = raw & 0x007ffffffffffff8ULL;
+        if (m1 != m2 && m2 >= 0x100000000ULL) {
+            Dl_info nextInfo;
+            isa = (dladdr((const void *)m2, &nextInfo) && nextInfo.dli_fname) ? m2 : m1;
+        } else {
+            isa = m1;
+        }
     }
     return YES;
 }
@@ -1006,8 +1025,8 @@ static BOOL TPQuotaAllows(void) {
     NSTimeInterval now = [NSDate date].timeIntervalSince1970;
     NSDictionary *q = [[TPPrefs defaults] dictionaryForKey:kQuotaKey];
     double h0 = [q[@"h0"] doubleValue], d0 = [q[@"d0"] doubleValue];
-    NSUInteger hn = now - h0 < 3600 ? [q[@"hn"] unsignedIntegerValue] : 0;
-    NSUInteger dn = now - d0 < 86400 ? [q[@"dn"] unsignedIntegerValue] : 0;
+    NSUInteger hn = (now >= h0 && now - h0 < 3600) ? [q[@"hn"] unsignedIntegerValue] : 0;
+    NSUInteger dn = (now >= d0 && now - d0 < 86400) ? [q[@"dn"] unsignedIntegerValue] : 0;
     if (hn >= kHourMax) { TPPauseFor(h0 + 3600 - now + 1, @"hour", @"hourly limit"); return NO; }
     if (dn >= kDayMax) { TPPauseFor(d0 + 86400 - now + 1, @"day", @"daily limit"); return NO; }
     return YES;
@@ -1018,8 +1037,8 @@ static void TPQuotaCount(void) {
     NSDictionary *q = [[TPPrefs defaults] dictionaryForKey:kQuotaKey];
     double h0 = [q[@"h0"] doubleValue], d0 = [q[@"d0"] doubleValue];
     NSUInteger hn = [q[@"hn"] unsignedIntegerValue], dn = [q[@"dn"] unsignedIntegerValue];
-    if (now - h0 >= 3600) { h0 = now; hn = 0; }
-    if (now - d0 >= 86400) { d0 = now; dn = 0; }
+    if (now < h0 || now - h0 >= 3600) { h0 = now; hn = 0; }
+    if (now < d0 || now - d0 >= 86400) { d0 = now; dn = 0; }
     [[TPPrefs defaults] setObject:@{ @"h0": @(h0), @"hn": @(hn + 1), @"d0": @(d0), @"dn": @(dn + 1) } forKey:kQuotaKey];
 }
 
@@ -1253,11 +1272,7 @@ static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BO
         if (gSyntheticSubtype < 0) gSyntheticSubtype = 0;
         if (!gSyntheticSet) gSyntheticSet = TPBuildObjectSet(gSyntheticSubtype);
         os = gSyntheticSet;
-        if (os) {
-            [[TPPrefs defaults] setBool:YES forKey:kSynthPending];
-            [[TPPrefs defaults] synchronize];
-            [self log:[NSString stringWithFormat:@"trying built objectSet (subtype %ld)", (long)gSyntheticSubtype]];
-        } else {
+        if (!os) {
             gSyntheticFailed = YES;
             [self log:@"could not build objectSet"];
         }
@@ -1330,6 +1345,11 @@ static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BO
     gInFlight = YES;
     gInFlightPk = pk;
     gInFlightSynthetic = os != gObjectSet;
+    if (gInFlightSynthetic) {
+        [[TPPrefs defaults] setBool:YES forKey:kSynthPending];
+        [[TPPrefs defaults] synchronize];
+        [self log:[NSString stringWithFormat:@"trying built objectSet (subtype %ld)", (long)gSyntheticSubtype]];
+    }
     gLastRequest = now;
     NSUInteger token = ++gToken;
     NSInteger variant = [[TPPrefs defaults] integerForKey:kVariantKey];
@@ -1356,6 +1376,7 @@ static void TPHandleResult(NSUInteger token, NSString *pk, NSInteger variant, BO
         gSelfCall = NO;
     } @catch (NSException *e) {
         gSelfCall = NO;
+        if (gInFlightSynthetic) { gInFlightSynthetic = NO; TPSynthTryEnded(); }
         [self log:[@"fetch threw: " stringByAppendingString:e.reason ?: @"?"]];
         gInFlight = NO; gInFlightPk = nil;
         gParserGaveUp = YES;
@@ -1394,9 +1415,15 @@ static NSString *TPSwiftString(const void *base) {
         id o = TPAsObject((void *)obj);
         return [o isKindOfClass:[NSString class]] ? [o copy] : nil;
     }
+    if (disc & 0x10) return nil; // foreign non-bridged storage does not store UTF-8 at obj + 32
     uint64_t count = w0 & 0x0000FFFFFFFFFFFFULL;
     if (!count || count > 64) return nil;
-    if (!(disc & 0x80) && malloc_size((void *)obj) == 0) return nil; // native heap storage
+    if (disc & 0x80) { // immortal / constant string storage
+        Dl_info info;
+        if (!dladdr((const void *)(obj + 32), &info) || !info.dli_fname) return nil;
+    } else {
+        if ((obj & 7) || malloc_size((void *)obj) < 32 + (size_t)count) return nil;
+    }
     return [[NSString alloc] initWithBytes:(const void *)(obj + 32) length:(NSUInteger)count encoding:NSUTF8StringEncoding];
 }
 
@@ -1412,12 +1439,10 @@ static id TPCheckedIvarAI(id obj, Ivar iv) {
     const char *enc = ivar_getTypeEncoding(iv);
     if (enc && enc[0] == '@') return object_getIvar(obj, iv);
     if (enc && enc[0]) return nil;
-    void *p = *(void **)((uint8_t *)(__bridge void *)obj + ivar_getOffset(iv));
-    uintptr_t v = (uintptr_t)p;
-    if (!v) return nil;
-    if ((intptr_t)v < 0) return object_getClass((__bridge id)p) ? (__bridge id)p : nil;
-    if (v < 0x100000000ULL || (v & 7) || malloc_size(p) < 16) return nil;
-    return (__bridge id)p;
+    ptrdiff_t off = ivar_getOffset(iv);
+    if (off < 0 || (size_t)off + sizeof(void *) > class_getInstanceSize(object_getClass(obj))) return nil;
+    void *p = *(void **)((uint8_t *)(__bridge void *)obj + off);
+    return TPAsObject(p);
 }
 
 static id TPIvarObject(id obj, const char *name) {
@@ -1430,7 +1455,16 @@ static NSString *TPHeaderPk(UIView *contentView) {
     if (!pic) return nil;
     Ivar iv = class_getInstanceVariable(object_getClass(pic), "userPk");
     if (!iv) return nil;
-    NSString *pk = TPSwiftString((const char *)(__bridge void *)pic + ivar_getOffset(iv));
+    const char *enc = ivar_getTypeEncoding(iv);
+    NSString *pk = nil;
+    if (enc && enc[0] == '@') {
+        id v = object_getIvar(pic, iv);
+        pk = [v isKindOfClass:[NSString class]] ? v : nil;
+    } else if (!enc || !enc[0]) {
+        ptrdiff_t off = ivar_getOffset(iv);
+        if (off >= 0 && (size_t)off + 16 <= class_getInstanceSize(object_getClass(pic)))
+            pk = TPSwiftString((const char *)(__bridge void *)pic + off);
+    }
     return TPIsDigits(pk) ? pk : nil;
 }
 
@@ -1452,15 +1486,17 @@ static NSString *TPTitleText(UIView *v, int depth) {
 static void TPNoteHeaderName(NSString *pk, UIView *title) {
     if (!pk.length) return;
     // A handle doesn't change: read it once, unless a cached entry still needs it.
-    if (gHeaderNames[pk] && (!gCache[pk] || [gCache[pk][@"u"] length])) return;
-    NSString *t = [TPTitleText(title, 0) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    // The title can carry a verified mark or other trailing text; keep the leading handle.
-    NSRange r = [t ?: @"" rangeOfString:@"^[A-Za-z0-9._]{1,30}" options:NSRegularExpressionSearch];
-    if (r.location == NSNotFound) return;
-    NSString *u = [t substringWithRange:r];
-    if (!gHeaderNames) gHeaderNames = [NSMutableDictionary dictionary];
-    if ([gHeaderNames[pk] isEqualToString:u]) return;
-    gHeaderNames[pk] = u;
+    NSString *u = gHeaderNames[pk];
+    if (u && (!gCache[pk] || [gCache[pk][@"u"] length])) return;
+    if (!u) {
+        NSString *t = [TPTitleText(title, 0) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        // The title can carry a verified mark or other trailing text; keep the leading handle.
+        NSRange r = [t ?: @"" rangeOfString:@"^[A-Za-z0-9._]{1,30}" options:NSRegularExpressionSearch];
+        if (r.location == NSNotFound) return;
+        u = [t substringWithRange:r];
+        if (!gHeaderNames) gHeaderNames = [NSMutableDictionary dictionary];
+        gHeaderNames[pk] = u;
+    }
     NSDictionary *e = gCache[pk];
     if (e && ![e[@"u"] length]) {
         NSMutableDictionary *m = [e mutableCopy];
@@ -2148,6 +2184,7 @@ static void TPNotePostAuthorFromHeader(UIView *contentView) {
 
 + (NSString *)usernameForPk:(NSString *)pk {
     if (!pk.length) return nil;
+    TPLoadCache();
     NSString *u = gCache[pk][@"u"] ?: gHeaderNames[pk];
     return u.length ? u : nil;
 }
@@ -2158,6 +2195,7 @@ static void TPNotePostAuthorFromHeader(UIView *contentView) {
 
 + (BOOL)isNewAccountForPk:(NSString *)pk {
     if (!pk.length) return NO;
+    TPLoadCache();
     return [self isNewAccount:gCache[pk][@"joined"]];
 }
 
@@ -2301,9 +2339,9 @@ static const void *kNotedModelKey = &kNotedModelKey;
     // the card made for sharing; everywhere else it always has.
     NSNumber *lineSet = objc_getAssociatedObject(contentView, kExtraLineKey);
     BOOL hasLine = lineSet ? lineSet.boolValue : !inComposer && !inShareCard;
-    NSString *sig = [NSString stringWithFormat:@"%@|%p|%@|%@|%lu|%d|%d|%ld", pk, info, NSStringFromCGRect(tf0),
+    NSString *sig = [NSString stringWithFormat:@"%@|%p|%@|%@|%lu|%d|%d|%d|%ld", pk, info, NSStringFromCGRect(tf0),
                      NSStringFromCGSize(title.superview.bounds.size), (unsigned long)gBadgeGen,
-                     hasLine, inComposer,
+                     hasLine, inComposer, inShareCard,
                      (long)contentView.traitCollection.userInterfaceStyle];
     // A badge hidden since (another author without info yet, reused cell) must be laid out again.
     if (badge.superview && !badge.hidden && [objc_getAssociatedObject(contentView, kLayoutSigKey) isEqualToString:sig]) return;

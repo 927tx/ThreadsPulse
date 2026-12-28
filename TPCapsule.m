@@ -95,7 +95,17 @@ static void TPLayoutCapsules(BOOL animated) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weak build]; });
         return;
     }
-    if (!sCapsules) sCapsules = [NSMutableArray array];
+    if (!sCapsules) {
+        sCapsules = [NSMutableArray array];
+        static dispatch_once_t orientOnce;
+        dispatch_once(&orientOnce, ^{
+            [[NSNotificationCenter defaultCenter] addObserverForName:UIDeviceOrientationDidChangeNotification object:nil
+                                                               queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+                if (!sCapsules.count) return;
+                dispatch_async(dispatch_get_main_queue(), ^{ TPLayoutCapsules(NO); });
+            }];
+        });
+    }
 
     _pill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 120, kPillH)];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(pillTapped)];
@@ -144,10 +154,12 @@ static void TPLayoutCapsules(BOOL animated) {
     [self refreshPill];
     TPLayoutCapsules(NO);
     [win addSubview:_pill];
-    CGRect end = _pill.frame;
-    _pill.frame = CGRectOffset(end, 0, -(end.origin.y + kPillH + 10));
-    [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0.4 options:0
-                     animations:^{ self->_pill.frame = end; } completion:nil];
+    if (!_pill.hidden) {
+        CGRect end = _pill.frame;
+        _pill.frame = CGRectOffset(end, 0, -(end.origin.y + kPillH + 10));
+        [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0.4 options:0
+                         animations:^{ self->_pill.frame = end; } completion:nil];
+    }
 }
 
 // Pill text: "<title> · 54% · 2.3 MB/s"; it grows or shrinks to fit, centred.

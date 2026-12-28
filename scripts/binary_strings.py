@@ -12,11 +12,15 @@ import re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "layout")
 LINE = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;', re.M | re.S)
-ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "'": "'"}
+ESCAPES = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\", "'": "'"}
 
 
 def unescape(s):
-    return re.sub(r"\\(.)", lambda m: ESCAPES[m[1]], s, flags=re.S)
+    def repl(m):
+        if m[1] == "U" and m[2]:
+            return chr(int(m[2], 16))
+        return ESCAPES.get(m[3], m[3])
+    return re.sub(r"\\(?:(U)([0-9a-fA-F]{4})|(.))", repl, s, flags=re.S)
 
 
 for path in sorted(glob.glob(os.path.join(ROOT, "**", "*.strings"), recursive=True)):
@@ -26,7 +30,8 @@ for path in sorted(glob.glob(os.path.join(ROOT, "**", "*.strings"), recursive=Tr
         continue
     text = re.sub(r"^\s*/\*.*?\*/", "", raw.decode("utf-8"), flags=re.S | re.M)
     pairs = LINE.findall(text)
-    rest = re.sub(r"^\s*//.*", "", LINE.sub("", text), flags=re.M).strip()
+    rest = re.sub(r"/\*.*?\*/", "", LINE.sub("", text), flags=re.S)
+    rest = re.sub(r"^\s*//.*", "", rest, flags=re.M).strip()
     strings = {unescape(k): unescape(v) for k, v in pairs}
     if rest or len(strings) != len(pairs):
         raise SystemExit(f"{path}: can't read this line, or a line is there twice: {rest[:200]}")

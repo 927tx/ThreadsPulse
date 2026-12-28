@@ -18,10 +18,12 @@
                 "content.js"
             ],
             "matches": [
-                "*://threads.net/*",
-                "*://*.threads.net/*",
                 "*://threads.com/*",
-                "*://*.threads.com/*"
+                "*://www.threads.com/*",
+                "*://m.threads.com/*",
+                "*://threads.net/*",
+                "*://www.threads.net/*",
+                "*://m.threads.net/*"
             ],
             "run_at": "document_start",
             "all_frames": false

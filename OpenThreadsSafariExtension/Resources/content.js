@@ -8,21 +8,16 @@
     let redirecting = false;
 
     function isThreadsHost(hostname) {
-        const host = hostname.toLowerCase();
-
-        return (
-            host === "threads.com" ||
-            host.endsWith(".threads.com") ||
-            host === "threads.net" ||
-            host.endsWith(".threads.net")
-        );
+        return /^(?:(?:www|m)\.)?threads\.(?:net|com)$/i.test(hostname);
     }
 
     function canonicalThreadsUrl(locationUrl) {
         try {
             const url = new URL(locationUrl);
 
-            if (!isThreadsHost(url.hostname)) {
+            if (!isThreadsHost(url.hostname) || !/^https?:$/.test(url.protocol) ||
+                url.username || url.password || url.port ||
+                /\/(?:login|oauth2?|authorize|auth|accounts)(?:\/|$)/i.test(decodeURIComponent(url.pathname))) {
                 return null;
             }
 
@@ -51,10 +46,19 @@
         }
     }
 
+    function decodedSegment(segment) {
+        try {
+            const plain = decodeURIComponent(segment);
+            return /^[A-Za-z0-9._@-]+$/.test(plain) ? plain : "";
+        } catch {
+            return "";
+        }
+    }
+
     function getPostShortcode(url) {
         const segments = url.pathname
             .split("/")
-            .filter(Boolean);
+            .filter(Boolean).map(decodedSegment);
 
         const postIndex = segments.indexOf("post");
 
@@ -78,7 +82,7 @@
     function getUsername(url) {
         const segments = url.pathname
             .split("/")
-            .filter(Boolean);
+            .filter(Boolean).map(decodedSegment);
 
         if (
             segments.length === 1 &&
